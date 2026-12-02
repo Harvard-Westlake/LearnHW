@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import { HISTORY_SECONDS, type Sample } from './model'
+import type { Sample } from './model'
 import PidExplanation from './PidExplanation'
 
 export interface PlotEvent {
@@ -47,13 +47,12 @@ function tracePath(samples: Sample[], key: TraceKey, x: (time: number) => number
 }
 
 /** Render plots on a common time window with signed axes and current readouts. */
-export function JointGraphs({ samples, events }: { samples: Sample[]; events: PlotEvent[] }) {
+export function JointGraphs({ samples, events, start }: { samples: Sample[]; events: PlotEvent[]; start: number }) {
   const baseId = useId()
   const latest = samples[samples.length - 1]
-  const end = Math.max(HISTORY_SECONDS, latest.time)
-  const start = end - HISTORY_SECONDS
-  const visibleEvents = events.filter(event => event.time >= start)
-  const x = (time: number) => 48 + (time - start) / HISTORY_SECONDS * 330
+  const end = Math.max(start + 2, latest.time)
+  const duration = end - start
+  const x = (time: number) => 48 + (time - start) / duration * 330
 
   return (
     <section className="joint-lab__plots" aria-label="Live graphs">
@@ -77,11 +76,11 @@ export function JointGraphs({ samples, events }: { samples: Sample[]; events: Pl
                     <line className="joint-lab__gridline" x1="48" x2="378" y1={y(value)} y2={y(value)} />
                   </g>
                 ))}
-                {[start, start + HISTORY_SECONDS / 2, end].map(time => (
+                {[start, start + duration / 2, end].map(time => (
                   <text key={time} x={x(time)} y="142" textAnchor="middle">{axisNumber.format(time)} s</text>
                 ))}
                 <g clipPath={`url(#${clipId})`}>
-                  {visibleEvents.map(({ time, label }, eventIndex) => (
+                  {events.map(({ time, label }, eventIndex) => (
                     <line key={`${time}-${eventIndex}`} className="joint-lab__event-line"
                       x1={x(time)} x2={x(time)} y1="12" y2="124"><title>{label} at {time.toFixed(2)} s</title></line>
                   ))}

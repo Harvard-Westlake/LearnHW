@@ -101,6 +101,10 @@ describe('automatic targets', () => {
     expect(readSample(state, settings).target).toBeCloseTo(-30)
     expect(state.angle).toBe(0)
     expect(state.accumulatedError).toBe(0)
+    expect(state.previousTargetStep).toBe(0)
+    for (let step = 0; step < 4000; step++) state = stepSimulation(state, settings, () => 0.75)
+    expect(state.previousTargetStep).toBe(4000)
+    expect(state.targetStep).toBe(8000)
   })
 
   it('keeps arm motion and the target timer when changing modes', () => {

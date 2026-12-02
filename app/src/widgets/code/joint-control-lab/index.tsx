@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { MetricsDisplay, WidgetShell } from '../../../components/widget'
 import { JointGraphs, type PlotEvent } from './graphs'
-import { createSimulation, DEFAULT_SETTINGS, HISTORY_SECONDS, readSample, stepSimulation, type Sample, type Settings, type Simulation, type TargetPattern } from './model'
+import { createSimulation, DEFAULT_SETTINGS, readSample, stepSimulation, type Sample, type Settings, type Simulation, type TargetPattern } from './model'
 import { STEP_SECONDS } from './physics'
 import { loadSettings, parseTargetDegrees, saveSettings, sliders } from './settings'
 import './joint-control-lab.css'
@@ -9,6 +9,7 @@ import './joint-control-lab.css'
 /** Build a display snapshot from the same state and settings. */
 function snapshot(state: Simulation, settings: Settings) {
   return { sample: readSample(state, settings), length: settings.length, lastResult: state.lastResult,
+    plotStart: state.previousTargetStep * STEP_SECONDS,
     pulsing: state.arrivalStep !== null && (state.step - state.arrivalStep) * STEP_SECONDS < 0.6 }
 }
 
@@ -83,11 +84,11 @@ export default function JointControlLab() {
       }
       simulation.current = next
       const current = snapshot(next, inputs)
-      const cutoff = current.sample.time - HISTORY_SECONDS
+      const cutoff = current.plotStart
       setView(previous => ({
         ...current,
-        samples: [...previous.samples.filter(sample => sample.time >= cutoff - 0.05 && sample.time < current.sample.time),
-          ...samples.filter(sample => sample.time < current.sample.time), current.sample],
+        samples: [...previous.samples.filter(sample => sample.time >= cutoff && sample.time < current.sample.time),
+          ...samples.filter(sample => sample.time >= cutoff && sample.time < current.sample.time), current.sample],
         events: [...previous.events.filter(event => event.time >= cutoff), ...events],
       }))
       frame = requestAnimationFrame(animate)
@@ -211,7 +212,7 @@ export default function JointControlLab() {
             </p>
           </section>
         </WidgetShell>
-        <JointGraphs samples={view.samples} events={view.events} />
+        <JointGraphs samples={view.samples} events={view.events} start={view.plotStart} />
       </div>
     </main>
   )

@@ -5,7 +5,6 @@ export type Mode = 'pid' | 'open'
 export type TargetPattern = 'random' | 'set'
 export type Settings = ArmParameters & Gains & { mode: Mode; targetPattern: TargetPattern; targetDegrees: number }
 export const DEFAULT_SETTINGS: Settings = { ...DEFAULT_ARM, ...DEFAULT_GAINS, mode: 'pid', targetPattern: 'random', targetDegrees: 90 }
-export const HISTORY_SECONDS = 12
 
 const DWELL_STEPS = 125
 const PULSE_STEPS = 300
@@ -24,6 +23,7 @@ export interface Simulation extends ArmState {
   target: number
   plannedTravel: number
   targetStep: number
+  previousTargetStep: number
   pulseStep: number
   arrivalStep: number | null
   targetPattern: TargetPattern
@@ -61,6 +61,7 @@ export function createSimulation(
     target: plannedTravel,
     plannedTravel,
     targetStep: 0,
+    previousTargetStep: 0,
     pulseStep: 0,
     arrivalStep: null,
     targetPattern,
@@ -126,6 +127,7 @@ export function stepSimulation(state: Simulation, settings: Settings, random = M
       plannedTravel: target - arm.angle,
       returning,
       targetStep: step,
+      previousTargetStep: state.targetStep,
       pulseStep: step,
       arrivalStep: null,
       accumulatedError: 0,
