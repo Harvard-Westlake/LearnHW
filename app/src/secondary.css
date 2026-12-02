@@ -3743,6 +3743,7 @@ code:not(pre code) {
 }
 .xp-controls-panel__actions .btn { min-height: 36px; }
 .xp-controls-panel__actions .xp-presets-trigger { flex: 1 1 auto; }
+.taylor-order-input { width: 4.5rem; min-height: 36px; }
 
 .xp-control__hint {
   margin-bottom: 0;

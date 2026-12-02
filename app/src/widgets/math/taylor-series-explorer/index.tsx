@@ -3,22 +3,7 @@ import { CoordinatePlane, Legend, PlotFrame } from '../../../components/explorer
 import { Tex } from '../../../components/tex'
 import { clamp, roundTo } from '../../../utils/format'
 import { createPlane, curvePath, inPlane, samplePoints } from '../../../utils/plane'
-import { evaluateTaylorPolynomial, EXPONENTIAL_EXAMPLE } from './math'
-
-const plane = createPlane({
-  width: 760,
-  height: 520,
-  margin: { top: 18, right: 18, bottom: 36, left: 42 },
-  xMin: -3,
-  xMax: 3,
-  yMin: -2,
-  yMax: 6,
-})
-
-const { center, coefficients, evaluate, factorials, initialProbe } = EXPONENTIAL_EXAMPLE
-const maxOrder = coefficients.length - 1
-const functionPath = curvePath(samplePoints(plane, evaluate), plane)
-const centerX = plane.mapX(center)
+import { evaluateTaylorPolynomial, EXPONENTIAL_EXAMPLE, TAYLOR_EXAMPLES, taylorFunctionPath, taylorTermTex } from './math'
 
 const termDescriptions = [
   'The constant term matches the function value at the center.',
@@ -35,32 +20,70 @@ function formatProbeValue(value: number) {
   return probeNumberFormat.format(value)
 }
 
-function exponentialTermTex(power: number, factorial: number) {
-  if (power === 0) return '1'
-  if (power === 1) return 'x'
-  return `\\frac{x^{${power}}}{${factorial}}`
-}
-
 export default function TaylorSeriesExplorer() {
-  const [order, setOrder] = useState(0)
-  const [probeInput, setProbeInput] = useState(String(initialProbe))
+  const [{ example, order, probeInput }, setState] = useState({
+    example: EXPONENTIAL_EXAMPLE,
+    order: 0,
+    probeInput: String(EXPONENTIAL_EXAMPLE.initialProbe),
+  })
+  const [orderDraft, setOrderDraft] = useState<string | null>(null)
+  const { center, coefficients, terms } = example
+  const maxOrder = coefficients.length - 1
+  const { plane, functionPath } = useMemo(() => {
+    const plane = createPlane({
+      width: 760,
+      height: 520,
+      margin: { top: 18, right: 18, bottom: 36, left: 42 },
+      ...example.view,
+    })
+    return { plane, functionPath: taylorFunctionPath(example, plane) }
+  }, [example])
+  const centerX = plane.mapX(center)
   const polynomialPath = useMemo(
     () => curvePath(samplePoints(plane, x => evaluateTaylorPolynomial(x, center, coefficients, order)), plane),
-    [order],
+    [plane, center, coefficients, order],
   )
-  const factorial = factorials[order]
   const derivativeTex = order === 0 ? `f(${center})` : `f^{(${order})}(${center})`
-  const coefficientTex = factorial === 1 ? '1' : `\\frac{1}{${factorial}}`
+  const coefficientTex = `${terms[order].numerator < 0 ? '-' : ''}${taylorTermTex(example, order, false)}`
+  // Skip earlier zero terms while keeping the current step visible even when its coefficient is zero.
+  const visiblePowers = terms.slice(0, order + 1).flatMap(({ numerator }, power) => (
+    numerator !== 0 || power === order ? [power] : []
+  ))
   const probeX = probeInput === '' ? NaN : Number(probeInput)
-  const functionValue = evaluate(probeX)
+  const functionDefined = example.isDefined?.(probeX) ?? true
+  const functionValue = functionDefined ? example.evaluate(probeX) : NaN
   const polynomialValue = evaluateTaylorPolynomial(probeX, center, coefficients, order)
   const probeReadings = [
-    { label: 'Function', value: functionValue },
-    { label: 'Polynomial', value: polynomialValue },
-    { label: 'Absolute error', value: Math.abs(functionValue - polynomialValue) },
+    { label: 'Function', value: functionDefined ? formatProbeValue(functionValue) : 'Undefined' },
+    { label: 'Polynomial', value: formatProbeValue(polynomialValue) },
+    { label: 'Absolute error', value: functionDefined ? formatProbeValue(Math.abs(functionValue - polynomialValue)) : 'Undefined' },
   ]
   const showProbe = probeX >= plane.xMin && probeX <= plane.xMax
   const probePlotX = plane.mapX(probeX)
+
+  function selectExample(id: string) {
+    const selected = TAYLOR_EXAMPLES.find(preset => preset.id === id)
+    if (!selected) return
+    setOrderDraft(null)
+    setState({ example: selected, order: 0, probeInput: String(selected.initialProbe) })
+  }
+
+  function setOrder(value: number) {
+    if (!Number.isFinite(value)) return
+    setState(current => ({
+      ...current,
+      order: clamp(Math.round(value), 0, current.example.coefficients.length - 1),
+    }))
+  }
+
+  function commitOrder(value: number) {
+    setOrder(value)
+    setOrderDraft(null)
+  }
+
+  function setProbeInput(value: string) {
+    setState(current => ({ ...current, probeInput: value }))
+  }
 
   return (
     <main className="page xp-page">
@@ -81,14 +104,60 @@ export default function TaylorSeriesExplorer() {
           <aside className="xp-sidebar" aria-labelledby="taylor-controls-heading">
             <section className="panel xp-controls-panel">
               <h2 className="h6 eyebrow" id="taylor-controls-heading">Controls</h2>
-              <output className="xp-info-row__label" aria-live="polite" aria-atomic="true">
-                Order {order} of {maxOrder}
-              </output>
+              <div>
+                <label className="label" htmlFor="taylor-example">Example</label>
+                <select
+                  className="select"
+                  id="taylor-example"
+                  value={example.id}
+                  onChange={event => selectExample(event.target.value)}
+                >
+                  {TAYLOR_EXAMPLES.map(preset => <option key={preset.id} value={preset.id}>{preset.label}</option>)}
+                </select>
+              </div>
+              <div>
+                <div className="xp-param__head">
+                  <output className="xp-info-row__label" aria-live="polite" aria-atomic="true">
+                    Order {order} of {maxOrder}
+                  </output>
+                  <input
+                    className="input taylor-order-input"
+                    type="number"
+                    aria-label="Order number"
+                    inputMode="numeric"
+                    min={0}
+                    max={maxOrder}
+                    step={1}
+                    value={orderDraft ?? order}
+                    onChange={event => {
+                      const { value, valueAsNumber } = event.currentTarget
+                      setOrderDraft(value)
+                      if (Number.isInteger(valueAsNumber) && valueAsNumber >= 0 && valueAsNumber <= maxOrder) {
+                        setOrder(valueAsNumber)
+                      }
+                    }}
+                    onBlur={event => commitOrder(event.currentTarget.valueAsNumber)}
+                    onKeyDown={event => {
+                      if (event.key === 'Enter') event.currentTarget.blur()
+                    }}
+                  />
+                </div>
+                <input
+                  className="range"
+                  type="range"
+                  aria-label="Taylor order slider"
+                  min={0}
+                  max={maxOrder}
+                  step={1}
+                  value={order}
+                  onChange={event => commitOrder(event.currentTarget.valueAsNumber)}
+                />
+              </div>
               <div className="xp-controls-panel__actions">
                 <button
                   className="btn btn--outline"
                   type="button"
-                  onClick={() => setOrder(current => Math.max(0, current - 1))}
+                  onClick={() => commitOrder(order - 1)}
                   disabled={order === 0}
                 >
                   Previous
@@ -96,7 +165,7 @@ export default function TaylorSeriesExplorer() {
                 <button
                   className="btn"
                   type="button"
-                  onClick={() => setOrder(current => Math.min(maxOrder, current + 1))}
+                  onClick={() => commitOrder(order + 1)}
                   disabled={order === maxOrder}
                 >
                   Next term
@@ -122,10 +191,11 @@ export default function TaylorSeriesExplorer() {
           <div className="xp-center">
             <PlotFrame label="Coordinate Plane">
               <CoordinatePlane
+                key={example.id}
                 plane={plane}
                 id="taylor-graph"
-                title="Exponential function and its Taylor polynomial"
-                desc={`The dashed exponential curve and the solid Taylor polynomial through order ${order} meet at the expansion center, x equals ${center}.`}
+                title={`${example.label} and its Taylor polynomial`}
+                desc={`The dashed function curve and the solid Taylor polynomial through order ${order} meet at the expansion center, x equals ${center}.`}
                 onPlotSelect={({ x }) => setProbeInput(String(roundTo(x, 2)))}
               >
                 <line
@@ -139,13 +209,15 @@ export default function TaylorSeriesExplorer() {
                 <path d={polynomialPath} className="xp-graph__curve xp-graph__curve--transformed" />
                 {showProbe && (
                   <g aria-hidden="true">
-                    <line
-                      x1={probePlotX}
-                      x2={probePlotX}
-                      y1={plane.mapY(clamp(functionValue, plane.yMin, plane.yMax))}
-                      y2={plane.mapY(clamp(polynomialValue, plane.yMin, plane.yMax))}
-                      className="xp-graph__probe-gap"
-                    />
+                    {functionDefined && (
+                      <line
+                        x1={probePlotX}
+                        x2={probePlotX}
+                        y1={plane.mapY(clamp(functionValue, plane.yMin, plane.yMax))}
+                        y2={plane.mapY(clamp(polynomialValue, plane.yMin, plane.yMax))}
+                        className="xp-graph__probe-gap"
+                      />
+                    )}
                     {inPlane(plane, { x: probeX, y: functionValue }) && (
                       <circle cx={probePlotX} cy={plane.mapY(functionValue)} r={6} className="xp-graph__point xp-graph__point--parent" />
                     )}
@@ -159,7 +231,7 @@ export default function TaylorSeriesExplorer() {
               <div className="xp-plot-foot">
                 <Legend
                   items={[
-                    { kind: 'parent', label: <Tex tex="f(x) = e^x" /> },
+                    { kind: 'parent', label: <Tex tex={`f(x) = ${example.functionTex}`} /> },
                     { kind: 'transformed', label: <Tex tex={`P_{${order}}(x)`} /> },
                     { kind: 'guide', label: <>Center <Tex tex={`x = ${center}`} /></> },
                   ]}
@@ -175,20 +247,23 @@ export default function TaylorSeriesExplorer() {
                 <h3 className="xp-info-section__title">Taylor polynomial</h3>
                 <div className="xp-equation-strip xp-equation-strip--wrap">
                   <Tex tex={`P_{${order}}(x) =`} />
-                  {factorials.slice(0, order + 1).map((denominator, power) => (
-                    <span key={power} className="xp-equation-strip__cell">
-                      {power > 0 && <Tex tex="{}+{}" />}
-                      <Tex
-                        tex={exponentialTermTex(power, denominator)}
-                        className={power === order ? 'xp-term xp-term--a' : undefined}
-                      />
-                    </span>
-                  ))}
+                  {visiblePowers.map((power, index) => {
+                    const sign = terms[power].numerator < 0 ? '-' : '+'
+                    const prefix = index === 0 ? (sign === '-' ? '-' : '') : `{}${sign}`
+                    return (
+                      <span key={power} className="xp-equation-strip__cell">
+                        <Tex
+                          tex={`${prefix}${taylorTermTex(example, power)}`}
+                          className={power === order ? 'xp-term xp-term--a' : undefined}
+                        />
+                      </span>
+                    )
+                  })}
                 </div>
               </section>
               <section className="xp-info-section">
                 <h3 className="xp-info-section__title">Coefficient of the highlighted term</h3>
-                <Tex tex={`\\frac{${derivativeTex}}{${order}!} = \\frac{1}{${order}!} = ${coefficientTex}`} />
+                <Tex tex={`\\frac{${derivativeTex}}{${order}!} = ${coefficientTex}`} />
                 <p className="xp-insights__note">
                   {termDescriptions[order] ?? `This term matches the derivative of order ${order} at the center.`}
                 </p>
@@ -199,7 +274,7 @@ export default function TaylorSeriesExplorer() {
                   {probeReadings.map(({ label, value }) => (
                     <div className="xp-info-row" key={label}>
                       <span className="xp-info-row__label">{label}</span>
-                      <span className="xp-info-row__value">{Number.isFinite(probeX) ? formatProbeValue(value) : '—'}</span>
+                      <span className="xp-info-row__value">{Number.isFinite(probeX) ? value : '—'}</span>
                     </div>
                   ))}
                 </div>

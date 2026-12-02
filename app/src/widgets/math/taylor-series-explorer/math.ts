@@ -1,16 +1,141 @@
-// Every derivative of e^x equals 1 at the origin, so its coefficient is 1/n!.
-const factorials = [1]
-for (let order = 1; order <= 12; order += 1) {
-  factorials.push(order * factorials[order - 1])
+import { curvePath, samplePoints, type Plane, type PlaneConfig } from '../../../utils/plane'
+
+type Fraction = { numerator: number; denominator: number }
+type PlotWindow = Pick<PlaneConfig, 'xMin' | 'xMax' | 'yMin' | 'yMax' | 'xStep' | 'yStep'>
+
+type ExampleConfig = {
+  id: string
+  label: string
+  functionTex: string
+  evaluate: (x: number) => number
+  center: number
+  initialProbe: number
+  view: PlotWindow
+  terms: readonly Fraction[]
+  factor?: { value: number; tex: string }
+  isDefined?: (x: number) => boolean
+  discontinuity?: number
 }
 
-export const EXPONENTIAL_EXAMPLE = {
-  center: 0,
-  initialProbe: 1,
-  evaluate: Math.exp,
-  factorials: Object.freeze(factorials),
-  coefficients: Object.freeze(factorials.map(factorial => 1 / factorial)),
-} as const
+type TaylorExample = ExampleConfig & { coefficients: readonly number[] }
+
+const maxOrder = 12
+const factorials = [1]
+for (let order = 1; order <= maxOrder; order += 1) factorials.push(order * factorials[order - 1])
+
+function fraction(numerator: number, denominator = 1): Fraction {
+  return { numerator, denominator }
+}
+
+function binomialTerms(twiceExponent: 1 | -1): Fraction[] {
+  const terms = [fraction(1)]
+  for (let order = 1; order <= maxOrder; order += 1) {
+    const last = terms[order - 1]
+    // c_n = c_(n−1) · (p − n + 1) / n. Reduce before computing the next term.
+    const numerator = last.numerator * (twiceExponent - 2 * (order - 1))
+    const denominator = last.denominator * 2 * order
+    let divisor = Math.abs(numerator)
+    let remainder = denominator
+    while (remainder !== 0) [divisor, remainder] = [remainder, divisor % remainder]
+    terms.push(fraction(numerator / divisor, denominator / divisor))
+  }
+  return terms
+}
+
+function createExample(config: ExampleConfig): TaylorExample {
+  return {
+    ...config,
+    coefficients: config.terms.map(({ numerator, denominator }) => (
+      (config.factor?.value ?? 1) * numerator / denominator
+    )),
+  }
+}
+
+const exponentialTerms = factorials.map(factorial => fraction(1, factorial))
+const exponentialView = { xMin: -3, xMax: 3, yMin: -2, yMax: 6 }
+const trigonometricView = { xMin: -4, xMax: 4, yMin: -2, yMax: 2 }
+const logarithmicView = { xMin: -2, xMax: 3, yMin: -3, yMax: 3 }
+const positiveBase = (x: number) => x > -1
+
+export const EXPONENTIAL_EXAMPLE = createExample({
+  id: 'exponential', label: 'Exponential · eˣ at 0', functionTex: 'e^x',
+  evaluate: Math.exp, center: 0, initialProbe: 1, view: exponentialView, terms: exponentialTerms,
+})
+
+export const TAYLOR_EXAMPLES = [
+  EXPONENTIAL_EXAMPLE,
+  createExample({
+    id: 'shifted-exponential', label: 'Exponential · eˣ at 1', functionTex: 'e^x',
+    evaluate: Math.exp, center: 1, initialProbe: 2,
+    view: { xMin: -2, xMax: 4, yMin: -2, yMax: 10, yStep: 2 },
+    terms: exponentialTerms, factor: { value: Math.E, tex: 'e' },
+  }),
+  createExample({
+    id: 'sine', label: 'Sine · sin(x)', functionTex: '\\sin x',
+    evaluate: Math.sin, center: 0, initialProbe: 1, view: trigonometricView,
+    terms: factorials.map((factorial, order) => fraction([0, 1, 0, -1][order % 4], factorial)),
+  }),
+  createExample({
+    id: 'cosine', label: 'Cosine · cos(x)', functionTex: '\\cos x',
+    evaluate: Math.cos, center: 0, initialProbe: 1, view: trigonometricView,
+    terms: factorials.map((factorial, order) => fraction([1, 0, -1, 0][order % 4], factorial)),
+  }),
+  createExample({
+    id: 'geometric', label: 'Geometric · 1/(1 − x)', functionTex: '\\frac{1}{1-x}',
+    evaluate: x => 1 / (1 - x), center: 0, initialProbe: 0.5,
+    view: { xMin: -2, xMax: 2, yMin: -6, yMax: 6, yStep: 2 },
+    terms: factorials.map(() => fraction(1)), isDefined: x => x !== 1, discontinuity: 1,
+  }),
+  createExample({
+    id: 'logarithmic', label: 'Logarithmic · ln(1 + x)', functionTex: '\\ln(1+x)',
+    evaluate: Math.log1p, center: 0, initialProbe: 0.5, view: logarithmicView,
+    terms: factorials.map((_, order) => order === 0 ? fraction(0) : fraction(order % 2 ? 1 : -1, order)),
+    isDefined: positiveBase,
+  }),
+  createExample({
+    id: 'arctangent', label: 'Arctangent · arctan(x)', functionTex: '\\arctan x',
+    evaluate: Math.atan, center: 0, initialProbe: 0.75,
+    view: { ...exponentialView, yMax: 2 },
+    terms: factorials.map((_, order) => fraction([0, 1, 0, -1][order % 4], order || 1)),
+  }),
+  createExample({
+    id: 'binomial-square-root', label: 'Binomial · √(1 + x)', functionTex: '\\sqrt{1+x}',
+    evaluate: x => Math.sqrt(1 + x), center: 0, initialProbe: 0.5,
+    view: { ...logarithmicView, yMin: -1 }, terms: binomialTerms(1), isDefined: x => x >= -1,
+  }),
+  createExample({
+    id: 'binomial-reciprocal-root', label: 'Binomial · 1/√(1 + x)', functionTex: '\\frac{1}{\\sqrt{1+x}}',
+    evaluate: x => 1 / Math.sqrt(1 + x), center: 0, initialProbe: 0.5,
+    view: { ...logarithmicView, yMin: -1, yMax: 4 }, terms: binomialTerms(-1), isDefined: positiveBase,
+  }),
+  createExample({
+    id: 'polynomial', label: 'Polynomial · 1 + x + x²', functionTex: '1+x+x^2',
+    evaluate: x => 1 + x * (1 + x), center: 0, initialProbe: 1,
+    view: { ...exponentialView, yMin: -1, yMax: 8 }, terms: [fraction(1), fraction(1), fraction(1)],
+  }),
+] as const
+
+export function taylorFunctionPath(example: TaylorExample, plane: Plane): string {
+  const points = samplePoints(plane, x => example.isDefined?.(x) === false ? NaN : example.evaluate(x))
+  const { discontinuity } = example
+  if (discontinuity === undefined) return curvePath(points, plane)
+  return [
+    curvePath(points.filter(({ x }) => x < discontinuity), plane),
+    curvePath(points.filter(({ x }) => x > discontinuity), plane),
+  ].join(' ')
+}
+
+export function taylorTermTex(example: TaylorExample, order: number, includePower = true): string {
+  const { numerator, denominator } = example.terms[order]
+  if (numerator === 0) return '0'
+
+  const offset = example.center === 0 ? 'x' : `\\left(x-${example.center}\\right)`
+  const power = includePower && order > 0 ? (order === 1 ? offset : `${offset}^{${order}}`) : ''
+  const factors = `${example.factor?.tex ?? ''}${power}`
+  const absoluteNumerator = Math.abs(numerator)
+  const top = absoluteNumerator === 1 && factors ? factors : `${absoluteNumerator}${factors}`
+  return denominator === 1 ? top : `\\frac{${top}}{${denominator}}`
+}
 
 /** Evaluate the partial sum through the given order using Horner's method in x − center. */
 export function evaluateTaylorPolynomial(

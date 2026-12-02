@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { evaluateTaylorPolynomial, EXPONENTIAL_EXAMPLE } from './math'
+import { createPlane } from '../../../utils/plane'
+import { evaluateTaylorPolynomial, EXPONENTIAL_EXAMPLE, TAYLOR_EXAMPLES, taylorFunctionPath, taylorTermTex } from './math'
 
 describe('exponential Taylor example', () => {
   const { center, coefficients, evaluate, initialProbe } = EXPONENTIAL_EXAMPLE
@@ -42,5 +43,49 @@ describe('Taylor polynomial evaluation', () => {
 
   it.each([-1, 1.5, 3])('rejects an unavailable order (%s)', order => {
     expect(() => evaluateTaylorPolynomial(1, 0, [1, 1, 0.5], order)).toThrow(RangeError)
+  })
+})
+
+describe('Taylor example presets', () => {
+  it.each([
+    ['shifted-exponential', [Math.E, Math.E, Math.E / 2, Math.E / 6]],
+    ['sine', [0, 1, 0, -1 / 6]],
+    ['cosine', [1, 0, -1 / 2, 0]],
+    ['geometric', [1, 1, 1, 1]],
+    ['logarithmic', [0, 1, -1 / 2, 1 / 3]],
+    ['arctangent', [0, 1, 0, -1 / 3]],
+    ['binomial-square-root', [1, 1 / 2, -1 / 8, 1 / 16, -5 / 128]],
+    ['binomial-reciprocal-root', [1, -1 / 2, 3 / 8, -5 / 16, 35 / 128]],
+    ['polynomial', [1, 1, 1]],
+  ] as const)('has the expected starting coefficients for %s', (id, expected) => {
+    const example = TAYLOR_EXAMPLES.find(preset => preset.id === id)
+    expect(example?.coefficients.slice(0, expected.length)).toEqual(expected)
+  })
+
+  it.each(TAYLOR_EXAMPLES)('$label approximates the function near its center', example => {
+    const { center, coefficients, evaluate } = example
+    const x = center + 0.2
+    expect(evaluateTaylorPolynomial(x, center, coefficients, coefficients.length - 1)).toBeCloseTo(evaluate(x), 8)
+    expect(evaluateTaylorPolynomial(center, center, coefficients, 0)).toBeCloseTo(evaluate(center), 12)
+  })
+
+  it('typesets exact terms with the shifted basis and reduced binomial fractions', () => {
+    const shifted = TAYLOR_EXAMPLES.find(preset => preset.id === 'shifted-exponential')!
+    const squareRoot = TAYLOR_EXAMPLES.find(preset => preset.id === 'binomial-square-root')!
+    expect(taylorTermTex(shifted, 0)).toBe('e')
+    expect(taylorTermTex(shifted, 2)).toBe('\\frac{e\\left(x-1\\right)^{2}}{2}')
+    expect(taylorTermTex(squareRoot, 2)).toBe('\\frac{x^{2}}{8}')
+    expect(taylorTermTex(squareRoot, 4, false)).toBe('\\frac{5}{128}')
+  })
+
+  it('draws the two geometric branches as separate subpaths', () => {
+    const example = TAYLOR_EXAMPLES.find(preset => preset.id === 'geometric')!
+    const plane = createPlane({
+      ...example.view,
+      width: 760,
+      height: 520,
+      margin: { top: 18, right: 18, bottom: 36, left: 42 },
+    })
+    expect(taylorFunctionPath(example, plane).match(/M /g)).toHaveLength(2)
   })
 })
