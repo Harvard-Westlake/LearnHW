@@ -166,6 +166,8 @@
 }
 
 .joint-lab__shell.widget-shell {
+  --joint-lab-column-gap: 1rem;
+  column-gap: var(--joint-lab-column-gap);
   margin-top: 0;
 }
 
@@ -186,8 +188,16 @@
   gap: .75rem;
 }
 
-.joint-lab__plots {
+.joint-lab__plot {
+  position: relative;
+}
+
+.joint-lab__plot::before {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: calc(-1 * var(--joint-lab-column-gap)) 0;
   border-top: 1px solid var(--hw-border);
+  content: '';
 }
 
 .joint-lab__plot h2 {
@@ -279,6 +289,7 @@
   }
 
   .joint-lab__shell.widget-shell--two-col {
+    --joint-lab-column-gap: 0px;
     grid-template-areas: "main" "controls";
   }
 
