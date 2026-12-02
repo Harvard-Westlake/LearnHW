@@ -3569,6 +3569,7 @@ code:not(pre code) {
 .xp-equation-strip .katex { font-size: .96rem; }
 /* Nine-column forms (the log's a·log_b(p(x − h)) + k) need a smaller size to fit the 309px column. */
 .xp-equation-strip--dense .katex { font-size: .82rem; }
+.xp-equation-strip--wrap { display: flex; flex-wrap: wrap; }
 
 /* Parameter colors. One per term: used by the equation chip, the letter
    chip in the row, the slider thumb, and the glyph's curve. */
@@ -3742,6 +3743,7 @@ code:not(pre code) {
 }
 .xp-controls-panel__actions .btn { min-height: 36px; }
 .xp-controls-panel__actions .xp-presets-trigger { flex: 1 1 auto; }
+.taylor-order-input { width: 4.5rem; min-height: 36px; }
 
 .xp-control__hint {
   margin-bottom: 0;
@@ -3844,8 +3846,10 @@ code:not(pre code) {
   margin: 0 auto;
 }
 
+.xp-graph--selectable { cursor: crosshair; touch-action: pan-y; user-select: none; }
 .xp-graph--pannable { cursor: grab; touch-action: none; user-select: none; }
 .xp-graph--dragging { cursor: grabbing; }
+.xp-graph--selectable.xp-graph--dragging { cursor: ew-resize; }
 
 .xp-graph {
   display: block;
@@ -3891,6 +3895,11 @@ code:not(pre code) {
   stroke: var(--hw-gold);
   stroke-width: 3;
   stroke-dasharray: 10 10;
+}
+
+.xp-graph__probe-gap {
+  stroke: var(--hw-secondary-blue);
+  stroke-width: 3;
 }
 
 .xp-graph__point {
@@ -4068,6 +4077,12 @@ code:not(pre code) {
 .xp-info-row__value .katex { font-size: 1.08em; }
 .xp-hero__lead .katex { font-size: 1em; }
 .xp-legend .katex { font-size: 1em; }
+
+.taylor-course { margin-top: 1.25rem; }
+.taylor-course .accordion__trigger { display: list-item; }
+.taylor-course .accordion__item[open] > .accordion__trigger { color: var(--hw-red); }
+.taylor-course__lesson { max-width: 76ch; }
+.taylor-course__lesson .tex--display { display: block; overflow-x: auto; }
 
 /* Short windows (laptops, 1080p with browser chrome): drop the slider hints;
    the same facts are in the Key Features / Transformations panels. */
