@@ -20,7 +20,7 @@ export default function PidExplanation() {
       <h3 className="h6">Try it in the lab</h3>
       <ul>
         <li>Raise D during a move, then compare the D trace with the velocity and angle traces.</li>
-        <li>Raise mass at zero gravity, then turn gravity up and compare the holding torque at the same angle.</li>
+        <li>Raise mass at zero gravity and compare how quickly the arm turns. With gravity on, compare motor torque with the external load when the arm holds a target.</li>
         <li>Turn gravity on and set I to zero. At a target away from vertical, the arm can settle short. Add a little I and watch it build torque. At rest on target, P and D can be zero while I balances gravity.</li>
       </ul>
     </details>

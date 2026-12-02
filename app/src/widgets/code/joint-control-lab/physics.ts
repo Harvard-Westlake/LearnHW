@@ -23,9 +23,14 @@ export function gravityCounterTorque({ mass, length, gravity }: ArmParameters, a
   return 0 - mass * gravity * (length / 2) * Math.sin(angle)
 }
 
+/** Combine the signed load from gravity and joint friction acting on the arm. */
+export function externalTorque(arm: ArmState, parameters: ArmParameters) {
+  return 0 - gravityCounterTorque(parameters, arm.angle) - DAMPING * arm.velocity
+}
+
 /** Update velocity before position to integrate the arm at a fixed time step. */
 export function stepArm(arm: ArmState, parameters: ArmParameters, motorTorque: number): ArmState {
-  const netTorque = motorTorque - gravityCounterTorque(parameters, arm.angle) - DAMPING * arm.velocity
+  const netTorque = motorTorque + externalTorque(arm, parameters)
   const velocity = arm.velocity + netTorque / rotationalInertia(parameters) * STEP_SECONDS
   return { angle: arm.angle + velocity * STEP_SECONDS, velocity }
 }

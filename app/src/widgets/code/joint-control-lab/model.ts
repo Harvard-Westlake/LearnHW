@@ -1,5 +1,5 @@
 import { DEFAULT_ARM, DEFAULT_GAINS, openLoopTorque, pidTorque, type Gains } from './controllers'
-import { DEGREES_PER_RADIAN, gravityCounterTorque, STEP_SECONDS, stepArm, type ArmParameters, type ArmState } from './physics'
+import { DEGREES_PER_RADIAN, externalTorque, STEP_SECONDS, stepArm, type ArmParameters, type ArmState } from './physics'
 
 export type Mode = 'pid' | 'open'
 export type TargetPattern = 'random' | 'set'
@@ -99,7 +99,7 @@ export function readSample(state: Simulation, settings: Settings) {
     error: (state.target - state.angle) * DEGREES_PER_RADIAN,
     mode: state.mode,
     ...readTorques(state, settings),
-    gravity: gravityCounterTorque(settings, state.angle),
+    externalTorque: externalTorque(state, settings),
   }
 }
 

@@ -136,17 +136,11 @@
   color: var(--hw-secondary-black);
 }
 
-.joint-lab__plots {
-  display: grid;
-  gap: .75rem;
-  margin-top: 1rem;
-}
-
+.joint-lab__shell .widget-shell__main,
 .joint-lab__plot-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: .75rem;
-  align-items: start;
 }
 
 .joint-lab__plot h2 {
@@ -177,7 +171,7 @@
   vector-effect: non-scaling-stroke;
 }
 
-.joint-lab__trace--gravity {
+.joint-lab__trace--externalTorque {
   stroke: var(--hw-brand-red);
 }
 
@@ -239,9 +233,5 @@
 
   .joint-lab__shell.widget-shell--two-col {
     grid-template-areas: "main" "controls";
-  }
-
-  .joint-lab__plot-grid {
-    grid-template-columns: minmax(0, 1fr);
   }
 }

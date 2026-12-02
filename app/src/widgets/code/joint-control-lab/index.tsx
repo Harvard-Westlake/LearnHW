@@ -222,8 +222,8 @@ export default function JointControlLab() {
               { label: 'Angle error', value: `${sample.error.toFixed(1)}°` },
             ]} />
           </section>
+          <JointGraphs samples={view.samples} events={view.events} start={view.plotStart} />
         </WidgetShell>
-        <JointGraphs samples={view.samples} events={view.events} start={view.plotStart} />
       </div>
     </main>
   )

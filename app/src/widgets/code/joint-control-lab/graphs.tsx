@@ -7,17 +7,17 @@ export interface PlotEvent {
   label: string
 }
 
-type TraceKey = 'error' | 'p' | 'i' | 'd' | 'motor' | 'velocity' | 'gravity'
+type TraceKey = 'error' | 'p' | 'i' | 'd' | 'motor' | 'velocity' | 'externalTorque'
 type Trace = { key: TraceKey; label: string; dash?: string }
 
 const charts: { title: string; units: string; minimum: number; traces: Trace[] }[] = [
-  { title: 'Angle error', units: '°', minimum: 5, traces: [{ key: 'error', label: 'Target − actual' }] },
   { title: 'Motor torque', units: 'N·m', minimum: 2, traces: [
     { key: 'p', label: 'P', dash: '6 3' }, { key: 'i', label: 'I', dash: '2 3' },
     { key: 'd', label: 'D', dash: '9 3 2 3' }, { key: 'motor', label: 'Motor command' },
   ] },
+  { title: 'Angle error', units: '°', minimum: 5, traces: [{ key: 'error', label: 'Target − actual' }] },
   { title: 'Angular velocity', units: '°/s', minimum: 60, traces: [{ key: 'velocity', label: 'Angular velocity' }] },
-  { title: 'Torque needed to counter gravity', units: 'N·m', minimum: 2, traces: [{ key: 'gravity', label: 'Holding torque' }] },
+  { title: 'Counter torque', units: 'N·m', minimum: 2, traces: [{ key: 'externalTorque', label: 'External load (gravity + friction)' }] },
 ]
 
 const axisNumber = new Intl.NumberFormat('en', { maximumFractionDigits: 1, notation: 'compact' })

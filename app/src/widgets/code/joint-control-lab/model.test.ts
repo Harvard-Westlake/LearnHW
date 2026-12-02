@@ -30,6 +30,12 @@ describe('joint physics', () => {
     expect(stepArm(state, arm, 0).velocity).toBeGreaterThan(0)
   })
 
+  it('plots the net external load from gravity and friction with the applied sign', () => {
+    const state = { ...createSimulation('pid'), angle: Math.PI / 2, velocity: 1 }
+    expect(readSample(state, { ...DEFAULT_SETTINGS, ...arm }).externalTorque).toBeCloseTo(2.743)
+    expect(readSample(state, DEFAULT_SETTINGS).externalTorque).toBeCloseTo(-0.2)
+  })
+
   it('changes acceleration according to rotational inertia', () => {
     const start = { angle: 0, velocity: 0 }
     const light = stepArm(start, arm, 1)
