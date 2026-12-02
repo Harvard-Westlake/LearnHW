@@ -1,10 +1,13 @@
-import { useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { CoordinatePlane, Legend, PlotFrame } from '../../../components/explorer'
 import { Tex } from '../../../components/tex'
 import { clamp, roundTo } from '../../../utils/format'
-import { createPlane, curvePath, inPlane, samplePoints } from '../../../utils/plane'
+import { createPlane, curvePath, inPlane, panView, sameView, samplePoints, viewPlane, zoomView, type Point, type ZoomAxis } from '../../../utils/plane'
 import { TaylorCrashCourse, type TaylorExercise } from './crash-course'
 import { evaluateTaylorPolynomial, EXPONENTIAL_EXAMPLE, geometricSeriesBehavior, TAYLOR_EXAMPLES, taylorAbsoluteError, taylorFunctionPath, taylorTermTex } from './math'
+
+const plotGeometry = { width: 760, height: 520, margin: { top: 18, right: 18, bottom: 36, left: 42 } }
+const zoomStep = 1.25
 
 const termDescriptions = [
   'The constant term matches the function value at the center.',
@@ -31,24 +34,21 @@ function formatProbeValue(value: number, scientificThreshold = 1e-5) {
 }
 
 export default function TaylorSeriesExplorer() {
-  const [{ example, order, probeInput }, setState] = useState({
+  const [{ example, order, probeInput, view }, setState] = useState({
     example: EXPONENTIAL_EXAMPLE,
     order: 0,
     probeInput: String(EXPONENTIAL_EXAMPLE.initialProbe),
+    view: EXPONENTIAL_EXAMPLE.view,
   })
   const [orderDraft, setOrderDraft] = useState<string | null>(null)
   const exampleSelect = useRef<HTMLSelectElement>(null)
   const { center, coefficients, domain, terms } = example
   const maxOrder = coefficients.length - 1
+  const viewMoved = !sameView(view, example.view)
   const { plane, functionPath } = useMemo(() => {
-    const plane = createPlane({
-      width: 760,
-      height: 520,
-      margin: { top: 18, right: 18, bottom: 36, left: 42 },
-      ...example.view,
-    })
+    const plane = viewMoved ? viewPlane(plotGeometry, view) : createPlane({ ...plotGeometry, ...example.view })
     return { plane, functionPath: taylorFunctionPath(example, plane) }
-  }, [example])
+  }, [example, view, viewMoved])
   const centerX = plane.mapX(center)
   const polynomialPath = useMemo(
     () => curvePath(samplePoints(plane, x => evaluateTaylorPolynomial(x, center, coefficients, order)), plane),
@@ -82,6 +82,23 @@ export default function TaylorSeriesExplorer() {
   ]
   const showProbe = probeX >= plane.xMin && probeX <= plane.xMax
   const probePlotX = plane.mapX(probeX)
+  const probeHandleY = clamp(plane.mapY(0), plane.margin.top + 10, plane.margin.top + plane.plotHeight - 10)
+  const probeDecimals = Math.max(2, 2 - Math.floor(Math.log10(plane.xStep ?? 1)))
+
+  const panPlot = useCallback((dx: number, dy: number) => {
+    setState(current => ({ ...current, view: panView(current.view, dx, dy) }))
+  }, [])
+
+  const zoomPlot = useCallback((factor: number, anchor?: Point, axis: ZoomAxis = 'both') => {
+    setState(current => {
+      const { xMin, xMax, yMin, yMax } = current.view
+      const fixedPoint = anchor
+        ? { x: clamp(anchor.x, xMin, xMax), y: clamp(anchor.y, yMin, yMax) }
+        : { x: (xMin + xMax) / 2, y: (yMin + yMax) / 2 }
+      const nextView = zoomView(current.view, factor, fixedPoint, axis)
+      return sameView(current.view, nextView) ? current : { ...current, view: nextView }
+    })
+  }, [])
 
   function selectExample(id: string, initialOrder = 0, probeX?: number) {
     const selected = TAYLOR_EXAMPLES.find(preset => preset.id === id)
@@ -91,6 +108,7 @@ export default function TaylorSeriesExplorer() {
       example: selected,
       order: clamp(initialOrder, 0, selected.coefficients.length - 1),
       probeInput: String(probeX ?? selected.initialProbe),
+      view: selected.view,
     })
   }
 
@@ -215,7 +233,7 @@ export default function TaylorSeriesExplorer() {
                   onChange={event => setProbeInput(event.target.value)}
                   aria-describedby="taylor-probe-hint"
                 />
-                <span className="helper-text" id="taylor-probe-hint">Drag across the graph or type an x value.</span>
+                <span className="helper-text" id="taylor-probe-hint">Click the graph or drag the blue handle to move the probe.</span>
               </div>
             </section>
           </aside>
@@ -227,8 +245,11 @@ export default function TaylorSeriesExplorer() {
                 plane={plane}
                 id="taylor-graph"
                 title={`${example.label} and its Taylor polynomial`}
-                desc={`The dashed function curve and the solid Taylor polynomial through order ${order} meet at the expansion center, x equals ${center}.`}
-                onPlotSelect={({ x }) => setProbeInput(String(roundTo(x, 2)))}
+                desc={`The dashed function curve and the solid Taylor polynomial through order ${order} meet at the expansion center, x equals ${center}. Drag to pan, scroll or use the buttons to zoom, and drag the probe handle to change its x value.`}
+                onPlotSelect={({ x }) => setProbeInput(String(clamp(roundTo(x, probeDecimals), plane.xMin, plane.xMax)))}
+                onPan={panPlot}
+                onZoom={zoomPlot}
+                wheelZoomSensitivity={0.0045}
               >
                 <line
                   x1={centerX}
@@ -240,7 +261,7 @@ export default function TaylorSeriesExplorer() {
                 <path d={functionPath} className="xp-graph__curve xp-graph__curve--parent" />
                 <path d={polynomialPath} className="xp-graph__curve xp-graph__curve--transformed" />
                 {showProbe && (
-                  <g aria-hidden="true">
+                  <g aria-hidden="true" data-plot-select-handle="" className="xp-graph__probe">
                     {functionDefined && (
                       <line
                         x1={probePlotX}
@@ -256,11 +277,13 @@ export default function TaylorSeriesExplorer() {
                     {inPlane(plane, { x: probeX, y: polynomialValue }) && (
                       <circle cx={probePlotX} cy={plane.mapY(polynomialValue)} r={6} className="xp-graph__point xp-graph__point--transformed" />
                     )}
+                    <circle cx={probePlotX} cy={probeHandleY} r={9} className="xp-graph__probe-handle" />
+                    <circle cx={probePlotX} cy={probeHandleY} r={20} fill="transparent" />
                   </g>
                 )}
               </CoordinatePlane>
 
-              <div className="xp-plot-foot">
+              <div className="xp-plot-foot taylor-plot-foot">
                 <Legend
                   items={[
                     { kind: 'parent', label: <Tex tex={`f(x) = ${example.functionTex}`} /> },
@@ -268,6 +291,21 @@ export default function TaylorSeriesExplorer() {
                     { kind: 'guide', label: <>Center <Tex tex={`x = ${center}`} /></> },
                   ]}
                 />
+                <div className="xp-view-controls">
+                  <p className="xp-view-controls__hint">Drag to pan · Scroll to zoom</p>
+                  <div className="xp-seg" role="group" aria-label="Manual zoom">
+                    <button type="button" className="xp-seg__btn" aria-label="Zoom in" onClick={() => zoomPlot(1 / zoomStep)}>+</button>
+                    <button type="button" className="xp-seg__btn" aria-label="Zoom out" onClick={() => zoomPlot(zoomStep)}>−</button>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn--outline btn--sm xp-view-controls__reset"
+                    disabled={!viewMoved}
+                    onClick={() => setState(current => ({ ...current, view: current.example.view }))}
+                  >
+                    Reset view
+                  </button>
+                </div>
               </div>
             </PlotFrame>
           </div>

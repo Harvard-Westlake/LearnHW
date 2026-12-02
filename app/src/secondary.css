@@ -3849,7 +3849,7 @@ code:not(pre code) {
 .xp-graph--selectable { cursor: crosshair; touch-action: pan-y; user-select: none; }
 .xp-graph--pannable { cursor: grab; touch-action: none; user-select: none; }
 .xp-graph--dragging { cursor: grabbing; }
-.xp-graph--selectable.xp-graph--dragging { cursor: ew-resize; }
+.xp-graph--selecting, .xp-graph__probe { cursor: ew-resize; }
 
 .xp-graph {
   display: block;
@@ -3901,6 +3901,7 @@ code:not(pre code) {
   stroke: var(--hw-secondary-blue);
   stroke-width: 3;
 }
+.xp-graph__probe-handle { fill: var(--hw-secondary-blue); stroke: white; stroke-width: 2; }
 
 .xp-graph__point {
   stroke: white;
@@ -3940,6 +3941,8 @@ code:not(pre code) {
   gap: .75rem;
   margin-top: .6rem;
 }
+.taylor-plot-foot { flex-wrap: wrap; }
+.taylor-plot-foot .xp-view-controls { grid-template-columns: auto auto; justify-items: end; }
 
 .xp-legend {
   justify-content: flex-start;
