@@ -4,6 +4,7 @@ import { DEGREES_PER_RADIAN, gravityCounterTorque, STEP_SECONDS, stepArm, type A
 export type Mode = 'pid' | 'open'
 export type Settings = ArmParameters & Gains & { mode: Mode }
 export const DEFAULT_SETTINGS: Settings = { ...DEFAULT_ARM, ...DEFAULT_GAINS, mode: 'pid' }
+export const HISTORY_SECONDS = 12
 
 const TARGETS = [45, -30, 20, 0].map(degrees => degrees / DEGREES_PER_RADIAN)
 const DWELL_STEPS = 125

@@ -93,8 +93,90 @@
   margin: 0;
 }
 
+.joint-lab__plots {
+  display: grid;
+  gap: .75rem;
+  margin-top: 1rem;
+}
+
+.joint-lab__plot-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .75rem;
+  align-items: start;
+}
+
+.joint-lab__plot h2,
+.joint-lab__events h2 {
+  margin: 0 0 .35rem;
+}
+
+.joint-lab__plot > svg {
+  display: block;
+  width: 100%;
+  fill: var(--hw-secondary-black);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.joint-lab__gridline {
+  stroke: var(--hw-border);
+}
+
+.joint-lab__event-line {
+  stroke: var(--hw-secondary-black-50);
+  stroke-dasharray: 3 3;
+}
+
+.joint-lab__trace {
+  fill: none;
+  stroke: var(--hw-brand-black);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.joint-lab__trace--target,
+.joint-lab__trace--gravity {
+  stroke: var(--hw-brand-red);
+}
+
+.joint-lab__trace--p,
+.joint-lab__trace--velocity {
+  stroke: var(--hw-secondary-blue);
+}
+
+.joint-lab__trace--i {
+  stroke: var(--hw-secondary-orange);
+}
+
+.joint-lab__trace--d {
+  stroke: var(--hw-secondary-black);
+}
+
+.joint-lab__plot-legend,
+.joint-lab__events ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .3rem 1rem;
+  margin: .35rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: .875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.joint-lab__plot-legend li {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+}
+
 @media (max-width: 720px) {
   .joint-lab__shell.widget-shell--two-col {
     grid-template-areas: "main" "controls";
+  }
+
+  .joint-lab__plot-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

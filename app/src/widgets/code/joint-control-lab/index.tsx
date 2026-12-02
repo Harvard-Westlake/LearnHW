@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { MetricsDisplay, WidgetShell } from '../../../components/widget'
-import { createSimulation, DEFAULT_SETTINGS, readSample, stepSimulation, switchMode, type Mode, type Settings } from './model'
+import { JointGraphs, type PlotEvent } from './graphs'
+import { createSimulation, DEFAULT_SETTINGS, HISTORY_SECONDS, readSample, stepSimulation, switchMode, type Mode, type Sample, type Settings } from './model'
 import { STEP_SECONDS } from './physics'
 import './joint-control-lab.css'
 
@@ -23,6 +24,12 @@ const modes: { value: Mode; label: string }[] = [
 /** Build a display snapshot from the same state and settings. */
 function snapshot(state: ReturnType<typeof createSimulation>, settings: Settings) {
   return { sample: readSample(state, settings), length: settings.length, lastResult: state.lastResult }
+}
+
+/** Start a new display history with the initial target marker. */
+function initialView(settings: Settings) {
+  const view = snapshot(createSimulation(settings.mode), settings)
+  return { ...view, samples: [view.sample], events: [{ time: 0, label: 'New target 45°' }] }
 }
 
 /** Draw the actual arm and target around a common pivot. */
@@ -53,7 +60,7 @@ export default function JointControlLab() {
   const [paused, setPaused] = useState(false)
   const desired = useRef(settings)
   const simulation = useRef(createSimulation(settings.mode))
-  const [view, setView] = useState(() => snapshot(createSimulation(settings.mode), settings))
+  const [view, setView] = useState(() => initialView(settings))
 
   useEffect(() => {
     if (paused) return
@@ -65,15 +72,37 @@ export default function JointControlLab() {
     function animate(now: number) {
       const inputs = desired.current
       let next = simulation.current
-      if (next.mode !== inputs.mode) next = switchMode(next, inputs.mode)
+      const events: PlotEvent[] = []
+      const samples: Sample[] = []
+      if (next.mode !== inputs.mode) {
+        next = switchMode(next, inputs.mode)
+        const changed = readSample(next, inputs)
+        events.push({ time: changed.time, label: `Switched to ${inputs.mode === 'pid' ? 'PID' : 'Open Loop'}` })
+        samples.push(changed)
+      }
       if (previous !== undefined) remaining += Math.min((now - previous) / 1000, 0.05)
       previous = now
       while (remaining >= STEP_SECONDS) {
+        const target = next.targetIndex
         next = stepSimulation(next, inputs)
         remaining -= STEP_SECONDS
+        if (next.targetIndex !== target && next.lastResult) {
+          const changed = readSample(next, inputs)
+          const { reached, angle } = next.lastResult
+          const result = reached ? 'Target reached' : 'Target not reached'
+          events.push({ time: changed.time, label: `${result} (${angle.toFixed(0)}°) · New target ${changed.target.toFixed(0)}°` })
+          samples.push(changed)
+        }
       }
       simulation.current = next
-      setView(snapshot(next, inputs))
+      const current = snapshot(next, inputs)
+      const cutoff = current.sample.time - HISTORY_SECONDS
+      setView(previous => ({
+        ...current,
+        samples: [...previous.samples.filter(sample => sample.time >= cutoff - 0.05 && sample.time < current.sample.time),
+          ...samples.filter(sample => sample.time < current.sample.time), current.sample],
+        events: [...previous.events.filter(event => event.time >= cutoff), ...events],
+      }))
       frame = requestAnimationFrame(animate)
     }
 
@@ -93,7 +122,7 @@ export default function JointControlLab() {
     updateSettings(DEFAULT_SETTINGS)
     const start = createSimulation(DEFAULT_SETTINGS.mode)
     simulation.current = start
-    setView(snapshot(start, DEFAULT_SETTINGS))
+    setView(initialView(DEFAULT_SETTINGS))
     setPaused(false)
   }
 
@@ -157,6 +186,7 @@ export default function JointControlLab() {
             </p>
           </section>
         </WidgetShell>
+        <JointGraphs samples={view.samples} events={view.events} />
       </div>
     </main>
   )
