@@ -7,7 +7,7 @@ export interface Gains {
 }
 
 export const DEFAULT_ARM: ArmParameters = { mass: 1, length: 0.6, gravity: 0 }
-export const DEFAULT_GAINS: Gains = { kp: 5, ki: 0.3, kd: 1.3 }
+export const DEFAULT_GAINS: Gains = { kp: 5, ki: 0.1, kd: 1.3 }
 const PULSE_SECONDS = 0.45
 const BRAKING_RATIO = Math.exp(-DAMPING * PULSE_SECONDS / rotationalInertia(DEFAULT_ARM))
 

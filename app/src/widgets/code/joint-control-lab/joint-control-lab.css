@@ -10,6 +10,18 @@
   gap: .5rem;
 }
 
+.joint-lab__target-controls,
+.joint-lab__position-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem .75rem;
+}
+
+.joint-lab__position-form .input {
+  width: 5.5rem;
+}
+
 .joint-lab__slider-label {
   display: flex;
   justify-content: space-between;

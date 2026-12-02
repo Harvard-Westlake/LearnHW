@@ -73,6 +73,26 @@ describe('automatic targets', () => {
     expect(state.lastResult?.reached).toBe(true)
   })
 
+  it('makes a full clockwise turn and reverses to vertical for a 360° set position', () => {
+    const settings = { ...DEFAULT_SETTINGS, targetPattern: 'set' as const, targetDegrees: 360 }
+    let state = createSimulation('pid', Math.random, settings)
+    expect(readSample(state, settings).target).toBeCloseTo(360)
+    const reached = []
+    let maximum = 0
+    for (let step = 0; step < 9000 && reached.length < 2; step++) {
+      const next = stepSimulation(state, settings)
+      const sample = readSample(next, settings)
+      maximum = Math.max(maximum, sample.angle)
+      if (next.lastResult && next.lastResult !== state.lastResult) reached.push(next.lastResult)
+      state = next
+    }
+    expect(maximum).toBeGreaterThan(358)
+    expect(reached).toEqual([
+      { angle: expect.closeTo(360), reached: true, elapsed: expect.any(Number) },
+      { angle: 0, reached: true, elapsed: expect.any(Number) },
+    ])
+  })
+
   it('times out with zero gains and starts the next target at the current angle', () => {
     const settings = { ...DEFAULT_SETTINGS, kp: 0, ki: 0, kd: 0 }
     let state = createSimulation('pid', () => 0.5625)

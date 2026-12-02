@@ -2,8 +2,9 @@ import { DEFAULT_ARM, DEFAULT_GAINS, openLoopTorque, pidTorque, type Gains } fro
 import { DEGREES_PER_RADIAN, gravityCounterTorque, STEP_SECONDS, stepArm, type ArmParameters, type ArmState } from './physics'
 
 export type Mode = 'pid' | 'open'
-export type Settings = ArmParameters & Gains & { mode: Mode }
-export const DEFAULT_SETTINGS: Settings = { ...DEFAULT_ARM, ...DEFAULT_GAINS, mode: 'pid' }
+export type TargetPattern = 'random' | 'set'
+export type Settings = ArmParameters & Gains & { mode: Mode; targetPattern: TargetPattern; targetDegrees: number }
+export const DEFAULT_SETTINGS: Settings = { ...DEFAULT_ARM, ...DEFAULT_GAINS, mode: 'pid', targetPattern: 'random', targetDegrees: 90 }
 export const HISTORY_SECONDS = 12
 
 const DWELL_STEPS = 125
@@ -25,6 +26,8 @@ export interface Simulation extends ArmState {
   targetStep: number
   pulseStep: number
   arrivalStep: number | null
+  targetPattern: TargetPattern
+  returning: boolean
   mode: Mode
   dwell: number
   accumulatedError: number
@@ -45,8 +48,12 @@ function displayAngle(angle: number) {
 }
 
 /** Start the arm at rest, pointed up, with the first target already selected. */
-export function createSimulation(mode: Mode, random = Math.random): Simulation {
-  const plannedTravel = randomTravel(random)
+export function createSimulation(
+  mode: Mode,
+  random = Math.random,
+  { targetPattern, targetDegrees }: Pick<Settings, 'targetPattern' | 'targetDegrees'> = DEFAULT_SETTINGS,
+): Simulation {
+  const plannedTravel = targetPattern === 'set' ? targetDegrees / DEGREES_PER_RADIAN : randomTravel(random)
   return {
     angle: 0,
     velocity: 0,
@@ -56,6 +63,8 @@ export function createSimulation(mode: Mode, random = Math.random): Simulation {
     targetStep: 0,
     pulseStep: 0,
     arrivalStep: null,
+    targetPattern,
+    returning: false,
     mode,
     dwell: 0,
     accumulatedError: 0,
@@ -77,9 +86,10 @@ export function readSample(state: Simulation, settings: Settings) {
 
   return {
     time: state.step * STEP_SECONDS,
-    angle: displayAngle(state.angle),
+    angle: state.targetPattern === 'set' ? state.angle * DEGREES_PER_RADIAN : displayAngle(state.angle),
     velocity: state.velocity * DEGREES_PER_RADIAN,
-    target: displayAngle(state.target),
+    target: state.targetPattern === 'set' ? state.target * DEGREES_PER_RADIAN : displayAngle(state.target),
+    wrapsAngle: state.targetPattern === 'random',
     error: error * DEGREES_PER_RADIAN,
     mode: state.mode,
     ...contributions,
@@ -102,13 +112,19 @@ export function stepSimulation(state: Simulation, settings: Settings, random = M
   if (state.mode === 'pid') next.accumulatedError += (state.target - state.angle) * STEP_SECONDS
 
   const timedOut = state.arrivalStep === null && dwell < DWELL_STEPS && step - state.targetStep >= TIMEOUT_STEPS
+  const stationary = state.targetPattern === 'set' && settings.targetDegrees === 0
   const pulseFinished = state.arrivalStep !== null && step - state.arrivalStep >= PULSE_STEPS
+  if (stationary && pulseFinished) return next
   if (timedOut || pulseFinished) {
-    const plannedTravel = randomTravel(random)
+    const returning = !state.returning
+    const target = state.targetPattern === 'set'
+      ? (returning ? 0 : settings.targetDegrees / DEGREES_PER_RADIAN)
+      : arm.angle + randomTravel(random)
     return {
       ...next,
-      target: arm.angle + plannedTravel,
-      plannedTravel,
+      target,
+      plannedTravel: target - arm.angle,
+      returning,
       targetStep: step,
       pulseStep: step,
       arrivalStep: null,

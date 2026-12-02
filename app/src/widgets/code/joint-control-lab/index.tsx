@@ -1,14 +1,15 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { MetricsDisplay, WidgetShell } from '../../../components/widget'
 import { JointGraphs, type PlotEvent } from './graphs'
-import { createSimulation, DEFAULT_SETTINGS, HISTORY_SECONDS, readSample, stepSimulation, type Sample, type Settings, type Simulation } from './model'
+import { createSimulation, DEFAULT_SETTINGS, HISTORY_SECONDS, readSample, stepSimulation, type Sample, type Settings, type Simulation, type TargetPattern } from './model'
 import { STEP_SECONDS } from './physics'
-import { loadSettings, saveSettings, sliders } from './settings'
+import { loadSettings, parseTargetDegrees, saveSettings, sliders } from './settings'
 import './joint-control-lab.css'
 
 /** Build a display snapshot from the same state and settings. */
 function snapshot(state: Simulation, settings: Settings) {
-  return { sample: readSample(state, settings), length: settings.length, lastResult: state.lastResult, pulsing: state.arrivalStep !== null }
+  return { sample: readSample(state, settings), length: settings.length, lastResult: state.lastResult,
+    pulsing: state.arrivalStep !== null && (state.step - state.arrivalStep) * STEP_SECONDS < 0.6 }
 }
 
 /** Start a new display history with the initial target marker. */
@@ -46,7 +47,8 @@ function JointArm({ angle, target, length, pulsing, paused }: {
 export default function JointControlLab() {
   const [settings, setSettings] = useState(loadSettings)
   const [paused, setPaused] = useState(false)
-  const [initial] = useState(() => createSimulation('pid'))
+  const [initial] = useState(() => createSimulation('pid', Math.random, settings))
+  const [angleInput, setAngleInput] = useState(() => String(settings.targetDegrees))
   const desired = useRef(settings)
   const simulation = useRef(initial)
   const [view, setView] = useState(() => initialView(initial, settings))
@@ -101,14 +103,36 @@ export default function JointControlLab() {
     desired.current = next
     setSettings(next)
     saveSettings(next)
+    return next
+  }
+
+  /** Start the selected target pattern at vertical with a fresh graph. */
+  function startPattern(changes: Partial<Settings>) {
+    const next = updateSettings(changes)
+    const start = createSimulation('pid', Math.random, next)
+    simulation.current = start
+    setView(initialView(start, next))
+  }
+
+  /** Open a target pattern without resetting gains or the arm parameters. */
+  function selectPattern(pattern: TargetPattern) {
+    if (pattern === settings.targetPattern) return
+    setAngleInput(String(settings.targetDegrees))
+    startPattern({ targetPattern: pattern })
+  }
+
+  /** Apply the requested clockwise travel and start the outbound move. */
+  function setPosition(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const degrees = angleInput.trim() === '' ? null : parseTargetDegrees(Number(angleInput))
+    if (degrees === null) return
+    startPattern({ targetDegrees: degrees })
   }
 
   /** Restore defaults and immediately restart the simulation. */
   function reset() {
-    updateSettings(DEFAULT_SETTINGS)
-    const start = createSimulation(DEFAULT_SETTINGS.mode)
-    simulation.current = start
-    setView(initialView(start, DEFAULT_SETTINGS))
+    setAngleInput(String(DEFAULT_SETTINGS.targetDegrees))
+    startPattern(DEFAULT_SETTINGS)
     setPaused(false)
   }
 
@@ -118,6 +142,22 @@ export default function JointControlLab() {
       <div className="container container--wide">
         <h1 className="h2">Robot Joint Control Lab</h1>
         <p className="lead">Tune the controller and see how motor torque changes the arm’s motion.</p>
+        <section className="panel joint-lab__target-controls" aria-label="Target positions">
+          <div className="joint-lab__buttons" role="group" aria-label="Target pattern">
+            <button type="button" className={`btn${settings.targetPattern === 'random' ? '' : ' btn--outline'}`}
+              aria-pressed={settings.targetPattern === 'random'} onClick={() => selectPattern('random')}>Random Positions</button>
+            <button type="button" className={`btn${settings.targetPattern === 'set' ? '' : ' btn--outline'}`}
+              aria-pressed={settings.targetPattern === 'set'} onClick={() => selectPattern('set')}>Set Position</button>
+          </div>
+          {settings.targetPattern === 'set' && (
+            <form className="joint-lab__position-form" onSubmit={setPosition}>
+              <label className="label" htmlFor="joint-target-degrees">Degrees clockwise from vertical</label>
+              <input className="input" id="joint-target-degrees" type="number" min="0" max="360" step="1" required
+                value={angleInput} onChange={event => setAngleInput(event.currentTarget.value)} />
+              <button type="submit" className="btn btn--outline">Apply</button>
+            </form>
+          )}
+        </section>
         <WidgetShell
           className="joint-lab__shell"
           controls={

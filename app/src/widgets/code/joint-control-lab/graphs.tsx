@@ -37,7 +37,7 @@ function tracePath(samples: Sample[], key: TraceKey, x: (time: number) => number
     }
     const px = x(sample.time).toFixed(2)
     const py = y(value).toFixed(2)
-    if (!connected || (key === 'angle' && Math.abs(value - previous) > 180)) path += `M${px},${py}`
+    if (!connected || (sample.wrapsAngle && key === 'angle' && Math.abs(value - previous) > 180)) path += `M${px},${py}`
     else if (key === 'target') path += `H${px}V${py}`
     else path += `L${px},${py}`
     connected = true

@@ -1,7 +1,7 @@
 import { DEFAULT_SETTINGS, type Settings } from './model'
 
 export const SETTINGS_KEY = 'learnhw.joint-control-lab.settings.v1'
-type SliderKey = Exclude<keyof Settings, 'mode'>
+type SliderKey = Exclude<keyof Settings, 'mode' | 'targetPattern' | 'targetDegrees'>
 
 export const sliders: { key: SliderKey; label: string; unit: string; min: number; max: number; step: number }[] = [
   { key: 'mass', label: 'Arm mass', unit: 'kg', min: 0.5, max: 3, step: 0.1 },
@@ -18,6 +18,8 @@ export function parseSettings(raw: string): Settings {
   const settings = { ...DEFAULT_SETTINGS }
   if (typeof saved !== 'object' || saved === null || Array.isArray(saved)) return settings
   const values = saved as Record<string, unknown>
+  if (values.targetPattern === 'set') settings.targetPattern = 'set'
+  settings.targetDegrees = parseTargetDegrees(values.targetDegrees) ?? settings.targetDegrees
 
   for (const { key, min, max, step } of sliders) {
     const value = values[key]
@@ -27,6 +29,12 @@ export function parseSettings(raw: string): Settings {
     }
   }
   return settings
+}
+
+/** Accept a whole number of degrees within the target input's supported range. */
+export function parseTargetDegrees(value: unknown) {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > 360) return null
+  return value
 }
 
 /** Load saved inputs when a new run begins, with a fallback for unavailable storage. */
