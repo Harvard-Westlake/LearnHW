@@ -14,21 +14,38 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: .5rem .75rem;
 }
 
-.joint-lab__position-form {
+.joint-lab__position-form,
+.joint-lab__angle-entry {
   display: flex;
-  align-items: center;
-  gap: .35rem;
 }
 
-.joint-lab__position-form .input {
-  width: 4rem;
+.joint-lab__angle-entry {
+  align-items: center;
+  padding-right: .55rem;
+  border: 1px solid var(--hw-red);
+  border-left: 0;
+}
+
+.joint-lab__angle-entry:focus-within {
+  box-shadow: var(--hw-focus-ring);
+}
+
+.joint-lab__angle-entry .input {
+  width: 2.8rem;
+  min-height: 0;
+  padding: .25rem .1rem .25rem .55rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
   appearance: textfield;
 }
 
-.joint-lab__position-form .input::-webkit-inner-spin-button {
+.joint-lab__angle-entry .input::-webkit-inner-spin-button {
   appearance: none;
 }
 
