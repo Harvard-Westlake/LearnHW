@@ -1,15 +1,24 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { CoordinatePlane, Legend, PlotFrame } from '../../../components/explorer'
 import { Tex } from '../../../components/tex'
 import { clamp, roundTo } from '../../../utils/format'
 import { createPlane, curvePath, inPlane, samplePoints } from '../../../utils/plane'
-import { evaluateTaylorPolynomial, EXPONENTIAL_EXAMPLE, TAYLOR_EXAMPLES, taylorFunctionPath, taylorTermTex } from './math'
+import { TaylorCrashCourse, type TaylorExercise } from './crash-course'
+import { evaluateTaylorPolynomial, EXPONENTIAL_EXAMPLE, geometricSeriesBehavior, TAYLOR_EXAMPLES, taylorFunctionPath, taylorTermTex } from './math'
 
 const termDescriptions = [
   'The constant term matches the function value at the center.',
   'The linear term matches the slope at the center.',
   'The quadratic term matches the second derivative at the center.',
 ]
+
+const geometricNotes = {
+  center: 'The constant term is already exact at the center because every higher power is zero.',
+  converges: 'At this x, each new term shrinks the absolute error. Try x = 1.2 to see the opposite behavior.',
+  diverges: 'The function has a value here. The series diverges because the powers of x grow in magnitude, increasing the absolute error at each step.',
+  'left-endpoint': 'At x = −1, the partial sums alternate between 1 and 0. The function value and the absolute error are both ½.',
+  'right-endpoint': 'At x = 1, every term is 1, so the partial sums grow without bound.',
+}
 
 const probeNumberFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 5 })
 
@@ -27,7 +36,8 @@ export default function TaylorSeriesExplorer() {
     probeInput: String(EXPONENTIAL_EXAMPLE.initialProbe),
   })
   const [orderDraft, setOrderDraft] = useState<string | null>(null)
-  const { center, coefficients, terms } = example
+  const exampleSelect = useRef<HTMLSelectElement>(null)
+  const { center, coefficients, domain, terms } = example
   const maxOrder = coefficients.length - 1
   const { plane, functionPath } = useMemo(() => {
     const plane = createPlane({
@@ -45,12 +55,19 @@ export default function TaylorSeriesExplorer() {
   )
   const derivativeTex = order === 0 ? `f(${center})` : `f^{(${order})}(${center})`
   const coefficientTex = `${terms[order].numerator < 0 ? '-' : ''}${taylorTermTex(example, order, false)}`
+  const termDescription = terms[order].numerator === 0
+    ? (order === 0
+      ? 'The function value at the center is zero, so the starting polynomial is zero.'
+      : `The derivative of order ${order} at the center is zero. Adding zero leaves the polynomial and graph unchanged.`)
+    : (termDescriptions[order] ?? `This term matches the derivative of order ${order} at the center.`)
   // Skip earlier zero terms while keeping the current step visible even when its coefficient is zero.
   const visiblePowers = terms.slice(0, order + 1).flatMap(({ numerator }, power) => (
     numerator !== 0 || power === order ? [power] : []
   ))
   const probeX = probeInput === '' ? NaN : Number(probeInput)
-  const functionDefined = example.isDefined?.(probeX) ?? true
+  const hasProbe = Number.isFinite(probeX)
+  const functionDefined = domain?.contains(probeX) ?? true
+  const geometricNote = hasProbe && example.id === 'geometric' ? geometricNotes[geometricSeriesBehavior(probeX)] : null
   const functionValue = functionDefined ? example.evaluate(probeX) : NaN
   const polynomialValue = evaluateTaylorPolynomial(probeX, center, coefficients, order)
   const probeReadings = [
@@ -61,11 +78,20 @@ export default function TaylorSeriesExplorer() {
   const showProbe = probeX >= plane.xMin && probeX <= plane.xMax
   const probePlotX = plane.mapX(probeX)
 
-  function selectExample(id: string) {
+  function selectExample(id: string, initialOrder = 0, probeX?: number) {
     const selected = TAYLOR_EXAMPLES.find(preset => preset.id === id)
     if (!selected) return
     setOrderDraft(null)
-    setState({ example: selected, order: 0, probeInput: String(selected.initialProbe) })
+    setState({
+      example: selected,
+      order: clamp(initialOrder, 0, selected.coefficients.length - 1),
+      probeInput: String(probeX ?? selected.initialProbe),
+    })
+  }
+
+  function tryLesson({ exampleId, order, probeX }: TaylorExercise) {
+    selectExample(exampleId, order, probeX)
+    requestAnimationFrame(() => exampleSelect.current?.focus())
   }
 
   function setOrder(value: number) {
@@ -109,6 +135,7 @@ export default function TaylorSeriesExplorer() {
                 <select
                   className="select"
                   id="taylor-example"
+                  ref={exampleSelect}
                   value={example.id}
                   onChange={event => selectExample(event.target.value)}
                 >
@@ -264,9 +291,7 @@ export default function TaylorSeriesExplorer() {
               <section className="xp-info-section">
                 <h3 className="xp-info-section__title">Coefficient of the highlighted term</h3>
                 <Tex tex={`\\frac{${derivativeTex}}{${order}!} = ${coefficientTex}`} />
-                <p className="xp-insights__note">
-                  {termDescriptions[order] ?? `This term matches the derivative of order ${order} at the center.`}
-                </p>
+                <p className="xp-insights__note">{termDescription}</p>
               </section>
               <section className="xp-info-section">
                 <h3 className="xp-info-section__title">Probe readings</h3>
@@ -274,14 +299,26 @@ export default function TaylorSeriesExplorer() {
                   {probeReadings.map(({ label, value }) => (
                     <div className="xp-info-row" key={label}>
                       <span className="xp-info-row__label">{label}</span>
-                      <span className="xp-info-row__value">{Number.isFinite(probeX) ? value : '—'}</span>
+                      <span className="xp-info-row__value">{hasProbe ? value : '—'}</span>
                     </div>
                   ))}
+                  {hasProbe && domain && !functionDefined && (
+                    <p className="xp-insights__note">
+                      {domain.explanation} The polynomial still has a value here, and absolute error needs both values.
+                    </p>
+                  )}
+                  {geometricNote && (
+                    <p className="xp-insights__note">
+                      The geometric series converges for <Tex tex="-1 < x < 1" />. {geometricNote}
+                    </p>
+                  )}
                 </div>
               </section>
             </section>
           </aside>
         </div>
+
+        <TaylorCrashCourse onTry={tryLesson} />
       </div>
     </main>
   )

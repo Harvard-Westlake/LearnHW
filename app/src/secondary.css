@@ -4078,6 +4078,12 @@ code:not(pre code) {
 .xp-hero__lead .katex { font-size: 1em; }
 .xp-legend .katex { font-size: 1em; }
 
+.taylor-course { margin-top: 1.25rem; }
+.taylor-course .accordion__trigger { display: list-item; }
+.taylor-course .accordion__item[open] > .accordion__trigger { color: var(--hw-red); }
+.taylor-course__lesson { max-width: 76ch; }
+.taylor-course__lesson .tex--display { display: block; overflow-x: auto; }
+
 /* Short windows (laptops, 1080p with browser chrome): drop the slider hints;
    the same facts are in the Key Features / Transformations panels. */
 @media (max-height: 1000px) {

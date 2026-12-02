@@ -13,7 +13,7 @@ type ExampleConfig = {
   view: PlotWindow
   terms: readonly Fraction[]
   factor?: { value: number; tex: string }
-  isDefined?: (x: number) => boolean
+  domain?: { contains: (x: number) => boolean; explanation: string }
   discontinuity?: number
 }
 
@@ -84,13 +84,14 @@ export const TAYLOR_EXAMPLES = [
     id: 'geometric', label: 'Geometric · 1/(1 − x)', functionTex: '\\frac{1}{1-x}',
     evaluate: x => 1 / (1 - x), center: 0, initialProbe: 0.5,
     view: { xMin: -2, xMax: 2, yMin: -6, yMax: 6, yStep: 2 },
-    terms: factorials.map(() => fraction(1)), isDefined: x => x !== 1, discontinuity: 1,
+    terms: factorials.map(() => fraction(1)), discontinuity: 1,
+    domain: { contains: x => x !== 1, explanation: 'At x = 1, the denominator 1 − x is zero.' },
   }),
   createExample({
     id: 'logarithmic', label: 'Logarithmic · ln(1 + x)', functionTex: '\\ln(1+x)',
     evaluate: Math.log1p, center: 0, initialProbe: 0.5, view: logarithmicView,
     terms: factorials.map((_, order) => order === 0 ? fraction(0) : fraction(order % 2 ? 1 : -1, order)),
-    isDefined: positiveBase,
+    domain: { contains: positiveBase, explanation: 'The logarithm requires 1 + x to be positive.' },
   }),
   createExample({
     id: 'arctangent', label: 'Arctangent · arctan(x)', functionTex: '\\arctan x',
@@ -101,12 +102,14 @@ export const TAYLOR_EXAMPLES = [
   createExample({
     id: 'binomial-square-root', label: 'Binomial · √(1 + x)', functionTex: '\\sqrt{1+x}',
     evaluate: x => Math.sqrt(1 + x), center: 0, initialProbe: 0.5,
-    view: { ...logarithmicView, yMin: -1 }, terms: binomialTerms(1), isDefined: x => x >= -1,
+    view: { ...logarithmicView, yMin: -1 }, terms: binomialTerms(1),
+    domain: { contains: x => x >= -1, explanation: 'The square root requires 1 + x to be zero or positive.' },
   }),
   createExample({
     id: 'binomial-reciprocal-root', label: 'Binomial · 1/√(1 + x)', functionTex: '\\frac{1}{\\sqrt{1+x}}',
     evaluate: x => 1 / Math.sqrt(1 + x), center: 0, initialProbe: 0.5,
-    view: { ...logarithmicView, yMin: -1, yMax: 4 }, terms: binomialTerms(-1), isDefined: positiveBase,
+    view: { ...logarithmicView, yMin: -1, yMax: 4 }, terms: binomialTerms(-1),
+    domain: { contains: positiveBase, explanation: 'The square root in the denominator requires 1 + x to be positive.' },
   }),
   createExample({
     id: 'polynomial', label: 'Polynomial · 1 + x + x²', functionTex: '1+x+x^2',
@@ -116,13 +119,21 @@ export const TAYLOR_EXAMPLES = [
 ] as const
 
 export function taylorFunctionPath(example: TaylorExample, plane: Plane): string {
-  const points = samplePoints(plane, x => example.isDefined?.(x) === false ? NaN : example.evaluate(x))
+  const points = samplePoints(plane, x => example.domain?.contains(x) === false ? NaN : example.evaluate(x))
   const { discontinuity } = example
   if (discontinuity === undefined) return curvePath(points, plane)
   return [
     curvePath(points.filter(({ x }) => x < discontinuity), plane),
     curvePath(points.filter(({ x }) => x > discontinuity), plane),
   ].join(' ')
+}
+
+/** Behavior of the geometric series 1 + x + x² + … at a finite x. */
+export function geometricSeriesBehavior(x: number) {
+  if (x === 0) return 'center'
+  if (x === -1) return 'left-endpoint'
+  if (x === 1) return 'right-endpoint'
+  return Math.abs(x) < 1 ? 'converges' : 'diverges'
 }
 
 export function taylorTermTex(example: TaylorExample, order: number, includePower = true): string {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createPlane } from '../../../utils/plane'
-import { evaluateTaylorPolynomial, EXPONENTIAL_EXAMPLE, TAYLOR_EXAMPLES, taylorFunctionPath, taylorTermTex } from './math'
+import { evaluateTaylorPolynomial, EXPONENTIAL_EXAMPLE, geometricSeriesBehavior, TAYLOR_EXAMPLES, taylorFunctionPath, taylorTermTex } from './math'
 
 describe('exponential Taylor example', () => {
   const { center, coefficients, evaluate, initialProbe } = EXPONENTIAL_EXAMPLE
@@ -87,5 +87,37 @@ describe('Taylor example presets', () => {
       margin: { top: 18, right: 18, bottom: 36, left: 42 },
     })
     expect(taylorFunctionPath(example, plane).match(/M /g)).toHaveLength(2)
+  })
+})
+
+describe('Taylor teaching edge cases', () => {
+  it('leaves the cosine approximation unchanged when the order increases to one', () => {
+    const { center, coefficients } = TAYLOR_EXAMPLES.find(example => example.id === 'cosine')!
+    for (const x of [-1, 0, 1]) {
+      expect(evaluateTaylorPolynomial(x, center, coefficients, 1)).toBe(
+        evaluateTaylorPolynomial(x, center, coefficients, 0),
+      )
+    }
+  })
+
+  it.each([
+    [-1.2, 'diverges'], [-1, 'left-endpoint'], [-0.99, 'converges'], [0, 'center'],
+    [0.99, 'converges'], [1, 'right-endpoint'], [1.2, 'diverges'],
+  ] as const)('classifies the geometric series at x = %s as %s', (x, behavior) => {
+    expect(geometricSeriesBehavior(x)).toBe(behavior)
+  })
+
+  it.each([0.5, 1.2])('scales geometric approximation error by |x| at x = %s', x => {
+    const { center, coefficients, evaluate } = TAYLOR_EXAMPLES.find(example => example.id === 'geometric')!
+    const error = (order: number) => Math.abs(evaluate(x) - evaluateTaylorPolynomial(x, center, coefficients, order))
+    expect(error(2)).toBeCloseTo(error(1) * Math.abs(x), 12)
+  })
+
+  it.each([
+    ['geometric', 1, false], ['geometric', 1.2, true], ['logarithmic', -1, false],
+    ['binomial-square-root', -1, true], ['binomial-reciprocal-root', -1, false],
+  ] as const)('checks the %s function domain at x = %s', (id, x, defined) => {
+    const example = TAYLOR_EXAMPLES.find(preset => preset.id === id)
+    expect(example?.domain?.contains(x)).toBe(defined)
   })
 })
