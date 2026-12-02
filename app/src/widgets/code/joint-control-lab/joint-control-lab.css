@@ -10,16 +10,26 @@
   gap: .5rem;
 }
 
-.joint-lab__target-controls,
-.joint-lab__position-form {
+.joint-lab__target-controls {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: .5rem .75rem;
 }
 
+.joint-lab__position-form {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+}
+
 .joint-lab__position-form .input {
-  width: 5.5rem;
+  width: 4rem;
+  appearance: textfield;
+}
+
+.joint-lab__position-form .input::-webkit-inner-spin-button {
+  appearance: none;
 }
 
 .joint-lab__slider-label {
@@ -36,7 +46,8 @@
 
 .joint-lab__slider--pid-start {
   border-top: 1px solid var(--hw-border);
-  padding-top: .65rem;
+  margin-top: .55rem;
+  padding-top: 1.2rem;
 }
 
 .joint-lab__stage {

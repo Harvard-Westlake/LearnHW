@@ -124,17 +124,25 @@ export default function JointControlLab() {
 
   /** Open a target pattern without resetting gains or the arm parameters. */
   function selectPattern(pattern: TargetPattern) {
-    if (pattern === settings.targetPattern) return
-    setAngleInput(String(settings.targetDegrees))
+    if (pattern === desired.current.targetPattern) return
+    setAngleInput(String(desired.current.targetDegrees))
     startPattern({ targetPattern: pattern })
   }
 
-  /** Apply the requested clockwise travel and start the outbound move. */
+  /** Save a valid angle and restart only if the set-position target actually changed. */
+  function applyPosition() {
+    const degrees = angleInput.trim() === '' ? null : parseTargetDegrees(Number(angleInput))
+    const inputs = desired.current
+    setAngleInput(String(degrees ?? inputs.targetDegrees))
+    if (degrees === null || degrees === inputs.targetDegrees) return
+    if (inputs.targetPattern === 'set') startPattern({ targetDegrees: degrees })
+    else updateSettings({ targetDegrees: degrees })
+  }
+
+  /** Apply the entered angle when the learner presses Enter. */
   function setPosition(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const degrees = angleInput.trim() === '' ? null : parseTargetDegrees(Number(angleInput))
-    if (degrees === null) return
-    startPattern({ targetDegrees: degrees })
+    applyPosition()
   }
 
   /** Restore defaults and immediately restart the simulation. */
@@ -165,17 +173,15 @@ export default function JointControlLab() {
           <div className="joint-lab__buttons" role="group" aria-label="Target pattern">
             <button type="button" className={`btn${settings.targetPattern === 'random' ? '' : ' btn--outline'}`}
               aria-pressed={settings.targetPattern === 'random'} onClick={() => selectPattern('random')}>Random Positions</button>
-            <button type="button" className={`btn${settings.targetPattern === 'set' ? '' : ' btn--outline'}`}
-              aria-pressed={settings.targetPattern === 'set'} onClick={() => selectPattern('set')}>Set Position</button>
-          </div>
-          {settings.targetPattern === 'set' && (
             <form className="joint-lab__position-form" onSubmit={setPosition}>
-              <label className="label" htmlFor="joint-target-degrees">Degrees clockwise from vertical</label>
-              <input className="input" id="joint-target-degrees" type="number" min="0" max="360" step="1" required
-                value={angleInput} onChange={event => setAngleInput(event.currentTarget.value)} />
-              <button type="submit" className="btn btn--outline">Apply</button>
+              <button type="button" className={`btn${settings.targetPattern === 'set' ? '' : ' btn--outline'}`}
+                aria-pressed={settings.targetPattern === 'set'} onClick={() => selectPattern('set')}>Set Position</button>
+              <input className="input" type="number" min="0" max="360" step="1" required
+                aria-label="Degrees clockwise from vertical" inputMode="numeric"
+                value={angleInput} onChange={event => setAngleInput(event.currentTarget.value)} onBlur={applyPosition} />
+              <span aria-hidden="true">°</span>
             </form>
-          )}
+          </div>
         </section>
         <WidgetShell
           className="joint-lab__shell"
