@@ -6,6 +6,7 @@ import Econ from './pages/Econ.tsx'
 import Math from './pages/Math.tsx'
 import Code from './pages/Code.tsx'
 import Stats from './pages/Stats.tsx'
+import Physics from './pages/Physics.tsx'
 import InterdisciplinaryOutcomes from './pages/InterdisciplinaryOutcomes.tsx'
 import Lessons from './pages/Lessons.tsx'
 import TeachingResources from './pages/TeachingResources.tsx'
@@ -46,6 +47,7 @@ const ObjectsStaticVisualizer = lazy(() => import('./pages/ObjectsStaticVisualiz
 const FileSystemTreeExplorer = lazy(() => import('./widgets/code/file-system-tree/index.tsx'))
 const BinarySearchTreeExplorer = lazy(() => import('./widgets/code/binary-search-tree/index.tsx'))
 const Cryptography = lazy(() => import('./pages/overviews/Cryptography.tsx'))
+const Kinematics = lazy(() => import('./widgets/physics/kinematics/index.tsx'))
 
 function DeckLoading() {
   return (
@@ -76,6 +78,7 @@ const PAGE_NAMES: Record<string, string> = {
   '/math': 'Math',
   '/code': 'Computer Science',
   '/stats': 'Statistics',
+  '/physics': 'Physics',
   '/chem': 'Chemistry',
   '/econ': 'Economics',
   '/history': 'History',
@@ -97,11 +100,12 @@ function LegacyHtcsWidgetRedirect() {
 
 function TopNav() {
   const { pathname } = useLocation()
-  const parentPath = pathname === '/' ? null : (pathname.slice(0, pathname.lastIndexOf('/')) || '/')
+  const trimmedPath = pathname.replace(/\/+$/, '') || '/'
+  const parentPath = trimmedPath === '/' ? null : (trimmedPath.slice(0, trimmedPath.lastIndexOf('/')) || '/')
   const parentLabel = parentPath ? (PAGE_NAMES[parentPath] ?? 'Back') : null
 
   return (
-    <header className="hw-topnav">
+    <header className={`hw-topnav${pathname.startsWith('/physics') ? ' hw-topnav--physics' : ''}`}>
       <div className="container container--wide hw-topnav__inner" style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
           <NavLink to="/" end className={({ isActive }) => `hw-nav__link${isActive ? ' active' : ''}`} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -116,7 +120,7 @@ function TopNav() {
         <Link to="/" className="hw-brand" style={{ textAlign: 'center' }}>Harvard‑Westlake</Link>
         <nav className="hw-nav" style={{ justifyContent: 'flex-end' }}>
           <NavLink to="/teaching-resources" className={({ isActive }) => `hw-nav__link${isActive ? ' active' : ''}`}>Teaching Resources</NavLink>
-          <NavLink to="/mobile" className={({ isActive }) => `hw-nav__link${isActive ? ' active' : ''}`}>Mobile Fullscreen</NavLink>
+          <NavLink to={pathname.startsWith('/physics/kinematics') ? '/physics/kinematics/?fullscreen=1' : '/mobile'} className={({ isActive }) => `hw-nav__link${isActive ? ' active' : ''}`}>Mobile Fullscreen</NavLink>
         </nav>
       </div>
     </header>
@@ -135,6 +139,8 @@ export default function App() {
       {!hideChrome ? <TopNav /> : null}
       <Routes>
         <Route path="/" element={<Home />} />
+        <Route path="physics" element={<Physics />} />
+        <Route path="physics/kinematics" element={lazyRoute(<Kinematics />)} />
         <Route path="math" element={<Math />} />
         <Route path="math/overview" element={<Navigate to="/#subject-math" replace />} />
         <Route path="math/quadratic-explorer" element={lazyRoute(<QuadraticExplorer />)} />

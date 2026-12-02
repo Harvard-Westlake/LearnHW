@@ -39,7 +39,15 @@ function serveExternalPublicStatic() {
 // https://vite.dev/config/
 export default defineConfig({
   base: '/',
-  plugins: [react(), serveExternalPublicStatic()],
+  plugins: [react(), serveExternalPublicStatic(), {
+    name: 'kinematics-hosting-entry',
+    writeBundle() {
+      const output = path.join(here, '..', 'public')
+      const destination = path.join(output, 'physics', 'kinematics')
+      fs.mkdirSync(destination, { recursive: true })
+      fs.copyFileSync(path.join(output, 'index.html'), path.join(destination, 'index.html'))
+    },
+  }],
   server: {
     host: '127.0.0.1',
     port: 5180,
