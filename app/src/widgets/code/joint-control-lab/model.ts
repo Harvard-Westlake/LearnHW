@@ -96,7 +96,6 @@ export function readSample(state: Simulation, settings: Settings) {
     angle: sampleAngle(state.angle, state.targetPattern),
     velocity: state.velocity * DEGREES_PER_RADIAN,
     target: sampleAngle(state.target, state.targetPattern),
-    wrapsAngle: state.targetPattern === 'random',
     error: (state.target - state.angle) * DEGREES_PER_RADIAN,
     mode: state.mode,
     ...readTorques(state, settings),

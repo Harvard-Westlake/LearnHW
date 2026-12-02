@@ -77,6 +77,7 @@ describe('automatic targets', () => {
     const settings = { ...DEFAULT_SETTINGS, targetPattern: 'set' as const, targetDegrees: 360 }
     let state = createSimulation('pid', Math.random, settings)
     expect(readSample(state, settings).target).toBeCloseTo(360)
+    expect(readSample(state, settings).error).toBeCloseTo(360)
     const reached = []
     let maximum = 0
     for (let step = 0; step < 9000 && reached.length < 2; step++) {
@@ -91,6 +92,14 @@ describe('automatic targets', () => {
       { angle: expect.closeTo(360), reached: true, elapsed: expect.any(Number) },
       { angle: 0, reached: true, elapsed: expect.any(Number) },
     ])
+  })
+
+  it('keeps the angle error continuous and signed across the display boundary', () => {
+    const state = { ...createSimulation('pid'), target: 181 * Math.PI / 180 }
+    const before = readSample({ ...state, angle: 179 * Math.PI / 180 }, DEFAULT_SETTINGS)
+    const after = readSample({ ...state, angle: 183 * Math.PI / 180 }, DEFAULT_SETTINGS)
+    expect(before.error).toBeCloseTo(2)
+    expect(after.error).toBeCloseTo(-2)
   })
 
   it('times out with zero gains and starts the next target at the current angle', () => {

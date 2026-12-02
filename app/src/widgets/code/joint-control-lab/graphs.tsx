@@ -7,13 +7,11 @@ export interface PlotEvent {
   label: string
 }
 
-type TraceKey = 'target' | 'angle' | 'p' | 'i' | 'd' | 'motor' | 'velocity' | 'gravity'
+type TraceKey = 'error' | 'p' | 'i' | 'd' | 'motor' | 'velocity' | 'gravity'
 type Trace = { key: TraceKey; label: string; dash?: string }
 
 const charts: { title: string; units: string; minimum: number; traces: Trace[] }[] = [
-  { title: 'Angle', units: '°', minimum: 180, traces: [
-    { key: 'target', label: 'Target', dash: '5 4' }, { key: 'angle', label: 'Actual angle' },
-  ] },
+  { title: 'Angle error', units: '°', minimum: 5, traces: [{ key: 'error', label: 'Target − actual' }] },
   { title: 'Motor torque', units: 'N·m', minimum: 2, traces: [
     { key: 'p', label: 'P', dash: '6 3' }, { key: 'i', label: 'I', dash: '2 3' },
     { key: 'd', label: 'D', dash: '9 3 2 3' }, { key: 'motor', label: 'Motor command' },
@@ -27,7 +25,6 @@ const axisNumber = new Intl.NumberFormat('en', { maximumFractionDigits: 1, notat
 /** Build a trace path, starting a new segment where a PID term is unavailable. */
 function tracePath(samples: Sample[], key: TraceKey, x: (time: number) => number, y: (value: number) => number) {
   let connected = false
-  let previous = 0
   let path = ''
   for (const sample of samples) {
     const value = sample[key]
@@ -37,11 +34,9 @@ function tracePath(samples: Sample[], key: TraceKey, x: (time: number) => number
     }
     const px = x(sample.time).toFixed(2)
     const py = y(value).toFixed(2)
-    if (!connected || (sample.wrapsAngle && key === 'angle' && Math.abs(value - previous) > 180)) path += `M${px},${py}`
-    else if (key === 'target') path += `H${px}V${py}`
+    if (!connected) path += `M${px},${py}`
     else path += `L${px},${py}`
     connected = true
-    previous = value
   }
   return path
 }

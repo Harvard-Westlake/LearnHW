@@ -183,7 +183,6 @@
   vector-effect: non-scaling-stroke;
 }
 
-.joint-lab__trace--target,
 .joint-lab__trace--gravity {
   stroke: var(--hw-brand-red);
 }
