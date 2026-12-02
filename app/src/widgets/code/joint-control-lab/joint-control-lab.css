@@ -119,7 +119,12 @@
   animation: joint-target-pulse .6s ease-out both;
 }
 
-.joint-lab__target[data-paused="true"] {
+.joint-lab__result-time[data-pulsing="true"] {
+  animation: joint-result-pulse .6s ease-out both;
+}
+
+.joint-lab__target[data-paused="true"],
+.joint-lab__result-time[data-paused="true"] {
   animation-play-state: paused;
 }
 
@@ -129,10 +134,20 @@
   100% { stroke-width: 2; opacity: 1; }
 }
 
+@keyframes joint-result-pulse {
+  0%, 30% { color: var(--hw-red); }
+  100% { color: inherit; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .joint-lab__target[data-pulsing="true"] {
     animation: none;
     stroke-width: 4;
+  }
+
+  .joint-lab__result-time[data-pulsing="true"] {
+    animation: none;
+    color: var(--hw-red);
   }
 }
 

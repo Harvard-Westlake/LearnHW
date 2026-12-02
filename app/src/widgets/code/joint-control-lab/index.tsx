@@ -224,7 +224,10 @@ export default function JointControlLab() {
           <section className="panel joint-lab__stage" aria-label="Joint motion">
             <div>
               <p className="joint-lab__result" role="status">
-                {lastResult?.reached ? `Target reached in ${lastResult.elapsed.toFixed(2)} s` : ''}
+                {lastResult?.reached && (
+                  <>Target reached in <span className="joint-lab__result-time" data-pulsing={pulsing}
+                    data-paused={paused}>{lastResult.elapsed.toFixed(2)} s</span></>
+                )}
               </p>
               <JointArm angle={sample.angle} target={sample.target} length={length} pulsing={pulsing} paused={paused} />
               <div className="joint-lab__arm-legend"><span>Arm</span><span>Target</span></div>
