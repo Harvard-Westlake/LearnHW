@@ -27,8 +27,8 @@ function JointArm({ angle, target, length, pulsing, paused }: {
 }) {
   const reach = length * 87.5
   return (
-    <svg className="joint-lab__arm" viewBox="0 0 360 240" aria-hidden="true">
-      <g transform="translate(180 120)">
+    <svg className="joint-lab__arm" viewBox="0 0 260 244" aria-hidden="true">
+      <g transform="translate(130 122)">
         <circle className="joint-lab__guide" r="108" />
         <path className="joint-lab__guide" d="M0 -108V108M-108 0H108" />
         <text x="6" y="-100">0°</text>
@@ -183,7 +183,7 @@ export default function JointControlLab() {
             <section className="panel joint-lab__controls" aria-label="Simulation controls">
               <div className="joint-lab__sliders">
                 {sliders.map(({ key, label, unit, help, ...range }) => (
-                  <div key={key} className="joint-lab__slider">
+                  <div key={key} className={`joint-lab__slider${key === 'kp' ? ' joint-lab__slider--pid-start' : ''}`}>
                     <div className="joint-lab__slider-label">
                       <label className="label" htmlFor={`joint-${key}`}>{label}</label>
                       <span>{settings[key]}{unit && ` ${unit}`}</span>
@@ -209,11 +209,13 @@ export default function JointControlLab() {
           }
         >
           <section className="panel joint-lab__stage" aria-label="Joint motion">
-            <p className="joint-lab__result" role="status">
-              {lastResult?.reached ? `Target reached in ${lastResult.elapsed.toFixed(2)} s` : ''}
-            </p>
-            <JointArm angle={sample.angle} target={sample.target} length={length} pulsing={pulsing} paused={paused} />
-            <div className="joint-lab__arm-legend"><span>Arm</span><span>Target</span></div>
+            <div>
+              <p className="joint-lab__result" role="status">
+                {lastResult?.reached ? `Target reached in ${lastResult.elapsed.toFixed(2)} s` : ''}
+              </p>
+              <JointArm angle={sample.angle} target={sample.target} length={length} pulsing={pulsing} paused={paused} />
+              <div className="joint-lab__arm-legend"><span>Arm</span><span>Target</span></div>
+            </div>
             <MetricsDisplay className="joint-lab__metrics" metrics={[
               { label: 'Target angle', value: `${sample.target.toFixed(0)}°` },
               { label: 'Actual angle', value: `${sample.angle.toFixed(1)}°` },

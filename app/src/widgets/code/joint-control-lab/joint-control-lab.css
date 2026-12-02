@@ -34,8 +34,15 @@
   margin: .25rem 0;
 }
 
+.joint-lab__slider--pid-start {
+  border-top: 1px solid var(--hw-border);
+  padding-top: .65rem;
+}
+
 .joint-lab__stage {
   display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(6rem, 28%, 11rem);
+  align-items: center;
   gap: .75rem;
 }
 
@@ -120,8 +127,8 @@
   border-top: 2px dashed var(--hw-brand-red);
 }
 
-.joint-lab__metrics {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+.joint-lab__stage .joint-lab__metrics {
+  grid-template-columns: minmax(0, 1fr);
   font-variant-numeric: tabular-nums;
 }
 
