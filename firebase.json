@@ -83,6 +83,14 @@
     ],
     "rewrites": [
       {
+        "source": "/physics",
+        "destination": "/index.html"
+      },
+      {
+        "source": "/physics/**",
+        "destination": "/index.html"
+      },
+      {
         "source": "/history",
         "destination": "/index.html"
       },
