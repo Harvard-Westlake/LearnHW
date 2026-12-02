@@ -18,9 +18,9 @@ export function rotationalInertia({ mass, length }: ArmParameters) {
   return mass * length ** 2 / 3
 }
 
-/** Find the signed holding torque at an angle measured from straight down. */
+/** Find the signed holding torque at a clockwise angle measured from straight up. */
 export function gravityCounterTorque({ mass, length, gravity }: ArmParameters, angle: number) {
-  return mass * gravity * (length / 2) * Math.sin(angle)
+  return 0 - mass * gravity * (length / 2) * Math.sin(angle)
 }
 
 /** Update velocity before position to integrate the arm at a fixed time step. */

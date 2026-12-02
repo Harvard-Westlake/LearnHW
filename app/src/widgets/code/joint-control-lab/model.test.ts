@@ -9,7 +9,7 @@ const arm = { mass: 1, length: 0.6, gravity: 9.81 }
 describe('saved settings', () => {
   it('restores valid inputs and fills in defaults for invalid fields', () => {
     const loaded = parseSettings('{"mode":"open","mass":2,"gravity":9.81,"length":-1,"kp":"4","ki":2.06}')
-    expect(loaded).toEqual({ ...DEFAULT_SETTINGS, mode: 'open', mass: 2, gravity: 9.81, ki: 2.1 })
+    expect(loaded).toEqual({ ...DEFAULT_SETTINGS, mass: 2, gravity: 9.81, ki: 2.1 })
     expect(parseSettings('null')).toEqual(DEFAULT_SETTINGS)
   })
 })
@@ -17,9 +17,9 @@ describe('saved settings', () => {
 describe('joint physics', () => {
   it('scales horizontal holding torque with mass and reverses its sign across vertical', () => {
     const horizontal = Math.PI / 2
-    expect(gravityCounterTorque(arm, horizontal)).toBeCloseTo(2.943)
-    expect(gravityCounterTorque({ ...arm, mass: 2 }, horizontal)).toBeCloseTo(5.886)
-    expect(gravityCounterTorque(arm, -horizontal)).toBeCloseTo(-2.943)
+    expect(gravityCounterTorque(arm, horizontal)).toBeCloseTo(-2.943)
+    expect(gravityCounterTorque({ ...arm, mass: 2 }, horizontal)).toBeCloseTo(-5.886)
+    expect(gravityCounterTorque(arm, -horizontal)).toBeCloseTo(2.943)
     expect(gravityCounterTorque(arm, 0)).toBe(0)
     expect(gravityCounterTorque({ ...arm, gravity: 0 }, horizontal)).toBe(0)
   })
@@ -27,7 +27,7 @@ describe('joint physics', () => {
   it('balances gravity when motor torque equals holding torque', () => {
     const state = { angle: Math.PI / 2, velocity: 0 }
     expect(stepArm(state, arm, gravityCounterTorque(arm, state.angle))).toEqual(state)
-    expect(stepArm(state, arm, 0).velocity).toBeLessThan(0)
+    expect(stepArm(state, arm, 0).velocity).toBeGreaterThan(0)
   })
 
   it('changes acceleration according to rotational inertia', () => {
@@ -40,27 +40,44 @@ describe('joint physics', () => {
 })
 
 describe('automatic targets', () => {
-  it.each(['pid', 'open'] as const)('reaches each default target in %s mode', mode => {
+  it.each(['pid', 'open'] as const)('reaches targets on both halves of the circle in %s mode', mode => {
     const settings = { ...DEFAULT_SETTINGS, mode }
-    let state = createSimulation(mode)
-    expect(readSample(state, settings).target).toBe(45)
+    const firstDraw = () => 0.5625
+    const secondDraw = () => 0.875
+    let state = createSimulation(mode, firstDraw)
+    expect(readSample(state, settings).target).toBeCloseTo(45)
     const reached = []
-    for (let step = 0; step < 3000; step++) {
-      const next = stepSimulation(state, settings)
+    for (let step = 0; step < 7000 && reached.length < 2; step++) {
+      const next = stepSimulation(state, settings, secondDraw)
       if (next.lastResult && next.lastResult !== state.lastResult) reached.push(next.lastResult)
       state = next
     }
-    expect(reached.slice(0, 4)).toEqual([45, -30, 20, 0].map(angle => ({
-      angle: expect.closeTo(angle),
-      reached: true,
-    })))
+    expect(reached).toHaveLength(2)
+    expect(reached[0]).toMatchObject({ angle: expect.closeTo(45), reached: true })
+    expect(reached[1].angle).toBeGreaterThan(90)
+    expect(reached[1].reached).toBe(true)
+  })
+
+  it('holds the reached target for the pulse and records its arrival time', () => {
+    const random = () => 0.5625
+    let state = createSimulation('pid', random)
+    while (state.arrivalStep === null && state.step < 4000) state = stepSimulation(state, DEFAULT_SETTINGS, random)
+    expect(state.arrivalStep).toBe(state.step)
+    expect(state.lastResult).toEqual({ angle: expect.closeTo(45), reached: true, elapsed: state.step * STEP_SECONDS })
+    const reachedTarget = state.target
+    for (let step = 0; step < 299; step++) state = stepSimulation(state, DEFAULT_SETTINGS, random)
+    expect(state.target).toBe(reachedTarget)
+    state = stepSimulation(state, DEFAULT_SETTINGS, random)
+    expect(state.target).not.toBe(reachedTarget)
+    expect(state.arrivalStep).toBeNull()
+    expect(state.lastResult?.reached).toBe(true)
   })
 
   it('times out with zero gains and starts the next target at the current angle', () => {
     const settings = { ...DEFAULT_SETTINGS, kp: 0, ki: 0, kd: 0 }
-    let state = createSimulation('pid')
-    for (let step = 0; step < 4000; step++) state = stepSimulation(state, settings)
-    expect(state.lastResult).toEqual({ angle: 45, reached: false })
+    let state = createSimulation('pid', () => 0.5625)
+    for (let step = 0; step < 4000; step++) state = stepSimulation(state, settings, () => 0)
+    expect(state.lastResult).toEqual({ angle: expect.closeTo(45), reached: false, elapsed: 8 })
     expect(readSample(state, settings).target).toBeCloseTo(-30)
     expect(state.angle).toBe(0)
     expect(state.accumulatedError).toBe(0)

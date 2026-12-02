@@ -18,7 +18,6 @@ export function parseSettings(raw: string): Settings {
   const settings = { ...DEFAULT_SETTINGS }
   if (typeof saved !== 'object' || saved === null || Array.isArray(saved)) return settings
   const values = saved as Record<string, unknown>
-  if (values.mode === 'open' || values.mode === 'pid') settings.mode = values.mode
 
   for (const { key, min, max, step } of sliders) {
     const value = values[key]

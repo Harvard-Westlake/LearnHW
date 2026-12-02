@@ -11,7 +11,7 @@ type TraceKey = 'target' | 'angle' | 'p' | 'i' | 'd' | 'motor' | 'velocity' | 'g
 type Trace = { key: TraceKey; label: string; dash?: string }
 
 const charts: { title: string; units: string; minimum: number; traces: Trace[] }[] = [
-  { title: 'Angle', units: '°', minimum: 50, traces: [
+  { title: 'Angle', units: '°', minimum: 180, traces: [
     { key: 'target', label: 'Target', dash: '5 4' }, { key: 'angle', label: 'Actual angle' },
   ] },
   { title: 'Motor torque', units: 'N·m', minimum: 2, traces: [
@@ -27,6 +27,7 @@ const axisNumber = new Intl.NumberFormat('en', { maximumFractionDigits: 1, notat
 /** Build a trace path, starting a new segment where a PID term is unavailable. */
 function tracePath(samples: Sample[], key: TraceKey, x: (time: number) => number, y: (value: number) => number) {
   let connected = false
+  let previous = 0
   let path = ''
   for (const sample of samples) {
     const value = sample[key]
@@ -36,10 +37,11 @@ function tracePath(samples: Sample[], key: TraceKey, x: (time: number) => number
     }
     const px = x(sample.time).toFixed(2)
     const py = y(value).toFixed(2)
-    if (!connected) path += `M${px},${py}`
+    if (!connected || (key === 'angle' && Math.abs(value - previous) > 180)) path += `M${px},${py}`
     else if (key === 'target') path += `H${px}V${py}`
     else path += `L${px},${py}`
     connected = true
+    previous = value
   }
   return path
 }
@@ -104,14 +106,6 @@ export function JointGraphs({ samples, events }: { samples: Sample[]; events: Pl
           )
         })}
       </div>
-      <section className="panel joint-lab__events" aria-label="Graph events">
-        <h2 className="h6">Graph events</h2>
-        <ul>
-          {visibleEvents.slice().reverse().map(({ time, label }, index) => (
-            <li key={`${time}-${index}`}><strong>{time.toFixed(2)} s</strong> {label}</li>
-          ))}
-        </ul>
-      </section>
     </section>
   )
 }

@@ -5,4 +5,4 @@ Classroom resources and widgets for Harvard Westlake
 
 Open the lab from the homepage or Computer Science. Run it locally with
 `npm ci` and `npm run dev` in `app/`, then visit `/code/joint-control-lab`.
-The lab saves the controller mode and slider values in the current browser.
+The lab saves the slider values in the current browser.

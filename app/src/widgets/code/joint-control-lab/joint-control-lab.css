@@ -22,13 +22,25 @@
   margin: .25rem 0;
 }
 
-.joint-lab__slider .range:disabled {
-  opacity: .45;
-}
-
 .joint-lab__stage {
   display: grid;
   gap: .75rem;
+}
+
+.joint-lab__motion {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(8rem, 25%);
+  align-items: center;
+}
+
+.joint-lab__result p {
+  display: grid;
+  gap: .25rem;
+  margin: 0;
+  padding: .65rem;
+  border-left: 2px solid var(--hw-brand-red);
+  background: var(--hw-secondary-khaki-20);
+  font-size: .875rem;
 }
 
 .joint-lab__arm {
@@ -62,6 +74,27 @@
 
 .joint-lab__target line {
   stroke-dasharray: 4 4;
+}
+
+.joint-lab__target[data-pulsing="true"] {
+  animation: joint-target-pulse .6s ease-out both;
+}
+
+.joint-lab__target[data-paused="true"] {
+  animation-play-state: paused;
+}
+
+@keyframes joint-target-pulse {
+  0%, 70% { stroke-width: 5; opacity: 1; }
+  35% { opacity: .35; }
+  100% { stroke-width: 2; opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .joint-lab__target[data-pulsing="true"] {
+    animation: none;
+    stroke-width: 4;
+  }
 }
 
 .joint-lab__arm-legend {
@@ -110,8 +143,7 @@
   align-items: start;
 }
 
-.joint-lab__plot h2,
-.joint-lab__events h2 {
+.joint-lab__plot h2 {
   margin: 0 0 .35rem;
 }
 
@@ -157,8 +189,7 @@
   stroke: var(--hw-secondary-black);
 }
 
-.joint-lab__plot-legend,
-.joint-lab__events ul {
+.joint-lab__plot-legend {
   display: flex;
   flex-wrap: wrap;
   gap: .3rem 1rem;

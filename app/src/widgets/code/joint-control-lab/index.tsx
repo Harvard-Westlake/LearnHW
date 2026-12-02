@@ -1,42 +1,40 @@
 import { useEffect, useRef, useState } from 'react'
 import { MetricsDisplay, WidgetShell } from '../../../components/widget'
 import { JointGraphs, type PlotEvent } from './graphs'
-import { createSimulation, DEFAULT_SETTINGS, HISTORY_SECONDS, readSample, stepSimulation, switchMode, type Mode, type Sample, type Settings } from './model'
+import { createSimulation, DEFAULT_SETTINGS, HISTORY_SECONDS, readSample, stepSimulation, type Sample, type Settings, type Simulation } from './model'
 import { STEP_SECONDS } from './physics'
 import { loadSettings, saveSettings, sliders } from './settings'
 import './joint-control-lab.css'
 
-const modes: { value: Mode; label: string }[] = [
-  { value: 'open', label: 'Open Loop' },
-  { value: 'pid', label: 'PID' },
-]
-
 /** Build a display snapshot from the same state and settings. */
-function snapshot(state: ReturnType<typeof createSimulation>, settings: Settings) {
-  return { sample: readSample(state, settings), length: settings.length, lastResult: state.lastResult }
+function snapshot(state: Simulation, settings: Settings) {
+  return { sample: readSample(state, settings), length: settings.length, lastResult: state.lastResult, pulsing: state.arrivalStep !== null }
 }
 
 /** Start a new display history with the initial target marker. */
-function initialView(settings: Settings) {
-  const view = snapshot(createSimulation(settings.mode), settings)
+function initialView(state: Simulation, settings: Settings) {
+  const view = snapshot(state, settings)
   return { ...view, samples: [view.sample], events: [{ time: 0, label: `New target ${view.sample.target.toFixed(0)}°` }] }
 }
 
 /** Draw the actual arm and target around a common pivot. */
-function JointArm({ angle, target, length }: { angle: number; target: number; length: number }) {
+function JointArm({ angle, target, length, pulsing, paused }: {
+  angle: number; target: number; length: number; pulsing: boolean; paused: boolean
+}) {
   const reach = length * 87.5
   return (
     <svg className="joint-lab__arm" viewBox="0 0 360 240" aria-hidden="true">
       <g transform="translate(180 120)">
         <circle className="joint-lab__guide" r="108" />
         <path className="joint-lab__guide" d="M0 -108V108M-108 0H108" />
-        <text x="6" y="107">0°</text>
-        <g transform={`rotate(${-target})`} className="joint-lab__target">
-          <line y2={reach + 9} />
-          <circle cy={reach + 9} r="4" />
+        <text x="6" y="-100">0°</text>
+        <g transform={`rotate(${target})`} className="joint-lab__target"
+          data-pulsing={pulsing} data-paused={paused}>
+          <line y2={-(reach + 9)} />
+          <circle cy={-(reach + 9)} r="4" />
         </g>
-        <g transform={`rotate(${-(angle % 360)})`}>
-          <line className="joint-lab__link" y2={reach} />
+        <g transform={`rotate(${angle % 360})`}>
+          <line className="joint-lab__link" y2={-reach} />
         </g>
         <circle className="joint-lab__pivot" r="8" />
       </g>
@@ -48,9 +46,10 @@ function JointArm({ angle, target, length }: { angle: number; target: number; le
 export default function JointControlLab() {
   const [settings, setSettings] = useState(loadSettings)
   const [paused, setPaused] = useState(false)
+  const [initial] = useState(() => createSimulation('pid'))
   const desired = useRef(settings)
-  const simulation = useRef(createSimulation(settings.mode))
-  const [view, setView] = useState(() => initialView(settings))
+  const simulation = useRef(initial)
+  const [view, setView] = useState(() => initialView(initial, settings))
 
   useEffect(() => {
     if (paused) return
@@ -64,23 +63,19 @@ export default function JointControlLab() {
       let next = simulation.current
       const events: PlotEvent[] = []
       const samples: Sample[] = []
-      if (next.mode !== inputs.mode) {
-        next = switchMode(next, inputs.mode)
-        const changed = readSample(next, inputs)
-        events.push({ time: changed.time, label: `Switched to ${inputs.mode === 'pid' ? 'PID' : 'Open Loop'}` })
-        samples.push(changed)
-      }
       if (previous !== undefined) remaining += Math.min((now - previous) / 1000, 0.05)
       previous = now
       while (remaining >= STEP_SECONDS) {
-        const target = next.targetIndex
+        const { targetStep, lastResult } = next
         next = stepSimulation(next, inputs)
         remaining -= STEP_SECONDS
-        if (next.targetIndex !== target && next.lastResult) {
+        if (next.targetStep !== targetStep || next.lastResult !== lastResult) {
           const changed = readSample(next, inputs)
-          const { reached, angle } = next.lastResult
-          const result = reached ? 'Target reached' : 'Target not reached'
-          events.push({ time: changed.time, label: `${result} (${angle.toFixed(0)}°) · New target ${changed.target.toFixed(0)}°` })
+          if (next.lastResult && next.lastResult !== lastResult) {
+            const result = next.lastResult.reached ? 'Target reached' : 'Target not reached'
+            events.push({ time: changed.time, label: `${result} (${next.lastResult.angle.toFixed(0)}°)` })
+          }
+          if (next.targetStep !== targetStep) events.push({ time: changed.time, label: `New target ${changed.target.toFixed(0)}°` })
           samples.push(changed)
         }
       }
@@ -113,11 +108,11 @@ export default function JointControlLab() {
     updateSettings(DEFAULT_SETTINGS)
     const start = createSimulation(DEFAULT_SETTINGS.mode)
     simulation.current = start
-    setView(initialView(DEFAULT_SETTINGS))
+    setView(initialView(start, DEFAULT_SETTINGS))
     setPaused(false)
   }
 
-  const { sample, length, lastResult } = view
+  const { sample, length, lastResult, pulsing } = view
   return (
     <main className="page joint-lab">
       <div className="container container--wide">
@@ -127,19 +122,6 @@ export default function JointControlLab() {
           className="joint-lab__shell"
           controls={
             <section className="panel joint-lab__controls" aria-label="Simulation controls">
-              <div className="joint-lab__buttons" role="group" aria-label="Control mode">
-                {modes.map(mode => (
-                  <button key={mode.value} type="button"
-                    className={`btn${settings.mode === mode.value ? '' : ' btn--outline'}`}
-                    aria-pressed={settings.mode === mode.value}
-                    onClick={() => updateSettings({ mode: mode.value })}>
-                    {mode.label}
-                  </button>
-                ))}
-              </div>
-              <p className="helper-text joint-lab__status">
-                {settings.mode === 'open' ? 'The motor plays preset torque pulses for each move.' : 'The motor adjusts its torque using the measured angle and speed.'}
-              </p>
               <div className="joint-lab__sliders">
                 {sliders.map(({ key, label, unit, ...range }) => (
                   <div key={key} className="joint-lab__slider">
@@ -148,7 +130,7 @@ export default function JointControlLab() {
                       <span>{settings[key]}{unit && ` ${unit}`}</span>
                     </div>
                     <input id={`joint-${key}`} className="range" type="range" {...range}
-                      value={settings[key]} disabled={settings.mode === 'open' && key.startsWith('k')}
+                      value={settings[key]}
                       aria-valuetext={unit ? `${settings[key]} ${unit}` : undefined}
                       list={key === 'gravity' ? 'joint-gravity-reference' : undefined}
                       onChange={event => updateSettings({ [key]: event.currentTarget.valueAsNumber })} />
@@ -167,16 +149,25 @@ export default function JointControlLab() {
           }
         >
           <section className="panel joint-lab__stage" aria-label="Joint motion">
-            <JointArm angle={sample.angle} target={sample.target} length={length} />
+            <div className="joint-lab__motion">
+              <JointArm angle={sample.angle} target={sample.target} length={length} pulsing={pulsing} paused={paused} />
+              <div className="joint-lab__result" role="status">
+                {lastResult && (
+                  <p>
+                    <strong>{lastResult.reached ? 'Target reached' : 'Target not reached'}</strong>
+                    <span>{lastResult.reached ? `${lastResult.angle.toFixed(0)}° in ${lastResult.elapsed.toFixed(2)} s` : `${lastResult.angle.toFixed(0)}° timed out`}</span>
+                  </p>
+                )}
+              </div>
+            </div>
             <div className="joint-lab__arm-legend"><span>Arm</span><span>Target</span></div>
             <MetricsDisplay className="joint-lab__metrics" metrics={[
               { label: 'Target angle', value: `${sample.target.toFixed(0)}°` },
               { label: 'Actual angle', value: `${sample.angle.toFixed(1)}°` },
-              { label: 'Angle error', value: `${(sample.target - sample.angle).toFixed(1)}°` },
+              { label: 'Angle error', value: `${sample.error.toFixed(1)}°` },
             ]} />
             <p className="helper-text joint-lab__status">
               {paused ? 'Paused' : `Moving toward ${sample.target.toFixed(0)}°`}
-              {lastResult && ` · ${lastResult.reached ? 'Target reached' : 'Target not reached'} (${lastResult.angle.toFixed(0)}°)`}
             </p>
           </section>
         </WidgetShell>

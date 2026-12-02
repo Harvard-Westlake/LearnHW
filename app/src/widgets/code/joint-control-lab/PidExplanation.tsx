@@ -22,7 +22,6 @@ export default function PidExplanation() {
         <li>Raise D during a move, then compare the D trace with the velocity and angle traces.</li>
         <li>Raise mass at zero gravity, then turn gravity up and compare the holding torque at the same angle.</li>
         <li>Turn gravity on and set I to zero. At a target away from vertical, the arm can settle short. Add a little I and watch it build torque. At rest on target, P and D can be zero while I balances gravity.</li>
-        <li>Switch to Open Loop and change the mass. Compare the same move across cycles to see how the arm responds to the same torque pulses.</li>
       </ul>
     </details>
   )

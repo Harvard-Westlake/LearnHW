@@ -13,7 +13,7 @@ export default function Code() {
             <div className="title-row">
               <h3>Robot Joint Control Lab</h3>
             </div>
-            <p>Compare Open Loop and PID as you tune a simulated arm and graph its motion and torque.</p>
+            <p>Tune PID on a simulated arm and graph its motion and torque.</p>
             <span className="button">Open</span>
           </Link>
         </div>
