@@ -15,6 +15,7 @@ type ExampleConfig = {
   factor?: { value: number; tex: string }
   domain?: { contains: (x: number) => boolean; explanation: string }
   discontinuity?: number
+  terminates?: boolean
 }
 
 type TaylorExample = ExampleConfig & { coefficients: readonly number[] }
@@ -115,6 +116,7 @@ export const TAYLOR_EXAMPLES = [
     id: 'polynomial', label: 'Polynomial · 1 + x + x²', functionTex: '1+x+x^2',
     evaluate: x => 1 + x * (1 + x), center: 0, initialProbe: 1,
     view: { ...exponentialView, yMin: -1, yMax: 8 }, terms: [fraction(1), fraction(1), fraction(1)],
+    terminates: true,
   }),
 ] as const
 
@@ -165,4 +167,47 @@ export function evaluateTaylorPolynomial(
     value = value * offset + coefficients[power]
   }
   return value
+}
+
+function exponentialTail(offset: number, order: number, valueAtCenter: number): number {
+  let term = valueAtCenter
+  for (let power = 1; power <= order + 1; power += 1) term *= offset / power
+
+  let tail = term
+  for (let power = order + 2; ; power += 1) {
+    term *= offset / power
+    const next = tail + term
+    if (next === tail) return tail
+    tail = next
+  }
+}
+
+/** A null error means the displayed values agree within numerical precision. */
+export function taylorAbsoluteError(
+  example: TaylorExample,
+  x: number,
+  order: number,
+  functionValue: number,
+  polynomialValue: number,
+): number | null {
+  const difference = Math.abs(functionValue - polynomialValue)
+  if (!Number.isFinite(difference) || x === example.center) return difference
+
+  const offset = x - example.center
+  if (example.evaluate === Math.exp && Math.abs(offset) <= 1) {
+    // Sum the omitted terms directly to avoid subtracting nearly equal values.
+    const error = Math.abs(exponentialTail(offset, order, example.coefficients[0]))
+    return error > 0 ? error : null
+  }
+
+  if (example.terminates) {
+    let tail = 0
+    for (let power = example.coefficients.length - 1; power > order; power -= 1) {
+      tail = tail * offset + example.coefficients[power]
+    }
+    if (tail === 0) return 0
+    return Math.abs(tail * offset ** (order + 1)) || null
+  }
+
+  return difference > 0 ? difference : null
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createPlane } from '../../../utils/plane'
-import { evaluateTaylorPolynomial, EXPONENTIAL_EXAMPLE, geometricSeriesBehavior, TAYLOR_EXAMPLES, taylorFunctionPath, taylorTermTex } from './math'
+import { evaluateTaylorPolynomial, EXPONENTIAL_EXAMPLE, geometricSeriesBehavior, TAYLOR_EXAMPLES, taylorAbsoluteError, taylorFunctionPath, taylorTermTex } from './math'
 
 describe('exponential Taylor example', () => {
   const { center, coefficients, evaluate, initialProbe } = EXPONENTIAL_EXAMPLE
@@ -43,6 +43,35 @@ describe('Taylor polynomial evaluation', () => {
 
   it.each([-1, 1.5, 3])('rejects an unavailable order (%s)', order => {
     expect(() => evaluateTaylorPolynomial(1, 0, [1, 1, 0.5], order)).toThrow(RangeError)
+  })
+})
+
+describe('Taylor approximation error', () => {
+  const shiftedExponential = TAYLOR_EXAMPLES.find(example => example.id === 'shifted-exponential')!
+
+  it.each([
+    { example: EXPONENTIAL_EXAMPLE, x: 0.2, expected: 1.33460429250331e-19 },
+    { example: shiftedExponential, x: 0.75, expected: 6.39055385774376e-18 },
+  ])('retains the small exponential remainder at x = $x', ({ example, x, expected }) => {
+    const polynomial = evaluateTaylorPolynomial(x, example.center, example.coefficients, 12)
+    const error = taylorAbsoluteError(example, x, 12, example.evaluate(x), polynomial)
+    expect(error).toBeGreaterThan(0)
+    expect((error ?? 0) / expected).toBeCloseTo(1, 12)
+  })
+
+  it('reserves zero for known exact matches when subtraction rounds to zero', () => {
+    const cosine = TAYLOR_EXAMPLES.find(example => example.id === 'cosine')!
+    const polynomial = TAYLOR_EXAMPLES.find(example => example.id === 'polynomial')!
+    expect(taylorAbsoluteError(cosine, 0, 0, 1, 1)).toBe(0)
+    expect(taylorAbsoluteError(cosine, 1e-9, 0, 1, 1)).toBeNull()
+    expect(taylorAbsoluteError(polynomial, -1, 0, 1, 1)).toBe(0)
+    expect(taylorAbsoluteError(polynomial, 1, 2, 3, 3)).toBe(0)
+  })
+
+  it('evaluates the omitted terms of a terminating polynomial directly', () => {
+    const polynomial = TAYLOR_EXAMPLES.find(example => example.id === 'polynomial')!
+    const x = 1e-9
+    expect(taylorAbsoluteError(polynomial, x, 1, 1 + x, 1 + x)).toBe(x ** 2)
   })
 })
 

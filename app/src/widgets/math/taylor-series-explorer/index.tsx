@@ -4,7 +4,7 @@ import { Tex } from '../../../components/tex'
 import { clamp, roundTo } from '../../../utils/format'
 import { createPlane, curvePath, inPlane, samplePoints } from '../../../utils/plane'
 import { TaylorCrashCourse, type TaylorExercise } from './crash-course'
-import { evaluateTaylorPolynomial, EXPONENTIAL_EXAMPLE, geometricSeriesBehavior, TAYLOR_EXAMPLES, taylorFunctionPath, taylorTermTex } from './math'
+import { evaluateTaylorPolynomial, EXPONENTIAL_EXAMPLE, geometricSeriesBehavior, TAYLOR_EXAMPLES, taylorAbsoluteError, taylorFunctionPath, taylorTermTex } from './math'
 
 const termDescriptions = [
   'The constant term matches the function value at the center.',
@@ -21,11 +21,12 @@ const geometricNotes = {
 }
 
 const probeNumberFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 5 })
+const scientificErrorThreshold = 0.0001
 
-function formatProbeValue(value: number) {
+function formatProbeValue(value: number, scientificThreshold = 1e-5) {
   if (!Number.isFinite(value)) return 'Out of range'
   const magnitude = Math.abs(value)
-  if (magnitude >= 1e6 || (magnitude > 0 && magnitude < 1e-5)) return value.toExponential(4)
+  if (magnitude >= 1e6 || (magnitude > 0 && magnitude < scientificThreshold)) return value.toExponential(4)
   return probeNumberFormat.format(value)
 }
 
@@ -70,10 +71,14 @@ export default function TaylorSeriesExplorer() {
   const geometricNote = hasProbe && example.id === 'geometric' ? geometricNotes[geometricSeriesBehavior(probeX)] : null
   const functionValue = functionDefined ? example.evaluate(probeX) : NaN
   const polynomialValue = evaluateTaylorPolynomial(probeX, center, coefficients, order)
+  const absoluteError = taylorAbsoluteError(example, probeX, order, functionValue, polynomialValue)
+  const errorValue = absoluteError === null
+    ? 'Below numerical precision'
+    : formatProbeValue(absoluteError, scientificErrorThreshold)
   const probeReadings = [
     { label: 'Function', value: functionDefined ? formatProbeValue(functionValue) : 'Undefined' },
     { label: 'Polynomial', value: formatProbeValue(polynomialValue) },
-    { label: 'Absolute error', value: functionDefined ? formatProbeValue(Math.abs(functionValue - polynomialValue)) : 'Undefined' },
+    { label: 'Absolute error', value: functionDefined ? errorValue : 'Undefined' },
   ]
   const showProbe = probeX >= plane.xMin && probeX <= plane.xMax
   const probePlotX = plane.mapX(probeX)
