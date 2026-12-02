@@ -3,13 +3,10 @@ import { DEFAULT_SETTINGS, type Settings } from './model'
 export const SETTINGS_KEY = 'learnhw.joint-control-lab.settings.v1'
 type SliderKey = Exclude<keyof Settings, 'mode' | 'targetPattern' | 'targetDegrees'>
 
-export const sliders: { key: SliderKey; label: string; unit: string; min: number; max: number; step: number; help: string }[] = [
-  { key: 'mass', label: 'Arm mass', unit: 'kg', min: 0.5, max: 3, step: 0.1,
-    help: 'More mass makes the arm harder to speed up or slow down. With gravity on, it also takes more torque to hold.' },
-  { key: 'length', label: 'Arm length', unit: 'm', min: 0.4, max: 1.2, step: 0.05,
-    help: 'A longer arm is harder to turn. Its mass is farther from the pivot, so gravity also has more leverage.' },
-  { key: 'gravity', label: 'Gravity', unit: 'm/s²', min: 0, max: 15, step: 0.01,
-    help: 'Gravity pulls the arm toward straight down. The pull on the joint is strongest when the arm is horizontal. Earth gravity is 9.81 m/s².' },
+export const sliders: { key: SliderKey; label: string; unit: string; min: number; max: number; step: number; help?: string }[] = [
+  { key: 'mass', label: 'Arm mass', unit: 'kg', min: 0.5, max: 3, step: 0.1 },
+  { key: 'length', label: 'Arm length', unit: 'm', min: 0.4, max: 1.2, step: 0.05 },
+  { key: 'gravity', label: 'Gravity', unit: 'm/s²', min: 0, max: 15, step: 0.01 },
   { key: 'kp', label: 'P gain', unit: '', min: 0, max: 24, step: 0.1,
     help: 'P pushes harder when the angle error is larger. Try raising it a little if the arm is still moving toward the target when time runs out.' },
   { key: 'ki', label: 'I gain', unit: '', min: 0, max: 8, step: 0.1,
