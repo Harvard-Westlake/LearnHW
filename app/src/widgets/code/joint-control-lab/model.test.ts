@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { openLoopTorque, pidTorque } from './controllers'
+import { createSimulation, DEFAULT_SETTINGS, readSample, stepSimulation, switchMode } from './model'
 import { gravityCounterTorque, rotationalInertia, stepArm, STEP_SECONDS } from './physics'
 
 const arm = { mass: 1, length: 0.6, gravity: 9.81 }
@@ -26,6 +27,42 @@ describe('joint physics', () => {
     const heavy = stepArm(start, { ...arm, mass: 2 }, 1)
     expect(light.velocity).toBeCloseTo(STEP_SECONDS / rotationalInertia(arm))
     expect(heavy.velocity).toBeCloseTo(light.velocity / 2)
+  })
+})
+
+describe('automatic targets', () => {
+  it.each(['pid', 'open'] as const)('reaches each default target in %s mode', mode => {
+    const settings = { ...DEFAULT_SETTINGS, mode }
+    let state = createSimulation(mode)
+    expect(readSample(state, settings).target).toBe(45)
+    const reached = []
+    for (let step = 0; step < 3000; step++) {
+      const next = stepSimulation(state, settings)
+      if (next.lastResult && next.lastResult !== state.lastResult) reached.push(next.lastResult)
+      state = next
+    }
+    expect(reached.slice(0, 4)).toEqual([45, -30, 20, 0].map(angle => ({
+      angle: expect.closeTo(angle),
+      reached: true,
+    })))
+  })
+
+  it('times out with zero gains and starts the next target at the current angle', () => {
+    const settings = { ...DEFAULT_SETTINGS, kp: 0, ki: 0, kd: 0 }
+    let state = createSimulation('pid')
+    for (let step = 0; step < 4000; step++) state = stepSimulation(state, settings)
+    expect(state.lastResult).toEqual({ angle: 45, reached: false })
+    expect(readSample(state, settings).target).toBeCloseTo(-30)
+    expect(state.angle).toBe(0)
+    expect(state.accumulatedError).toBe(0)
+  })
+
+  it('keeps arm motion and the target timer when changing modes', () => {
+    const state = { ...createSimulation('pid'), angle: 0.2, velocity: 0.8, step: 40, accumulatedError: 0.5 }
+    const switched = switchMode(state, 'open')
+    expect(switched).toMatchObject({ angle: 0.2, velocity: 0.8, targetStep: 0, pulseStep: 40, accumulatedError: 0 })
+    expect(readSample(switched, { ...DEFAULT_SETTINGS, mass: 3, gravity: 9.81 }).motor)
+      .toBe(readSample(switched, DEFAULT_SETTINGS).motor)
   })
 })
 
