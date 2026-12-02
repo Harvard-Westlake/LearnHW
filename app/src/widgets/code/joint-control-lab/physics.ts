@@ -1,0 +1,31 @@
+export interface ArmParameters {
+  mass: number
+  length: number
+  gravity: number
+}
+
+export interface ArmState {
+  angle: number
+  velocity: number
+}
+
+export const STEP_SECONDS = 1 / 500
+export const DAMPING = 0.2
+export const DEGREES_PER_RADIAN = 180 / Math.PI
+
+/** Calculate the rotational inertia of a uniform arm pivoted at one end. */
+export function rotationalInertia({ mass, length }: ArmParameters) {
+  return mass * length ** 2 / 3
+}
+
+/** Find the signed holding torque at an angle measured from straight down. */
+export function gravityCounterTorque({ mass, length, gravity }: ArmParameters, angle: number) {
+  return mass * gravity * (length / 2) * Math.sin(angle)
+}
+
+/** Update velocity before position to integrate the arm at a fixed time step. */
+export function stepArm(arm: ArmState, parameters: ArmParameters, motorTorque: number): ArmState {
+  const netTorque = motorTorque - gravityCounterTorque(parameters, arm.angle) - DAMPING * arm.velocity
+  const velocity = arm.velocity + netTorque / rotationalInertia(parameters) * STEP_SECONDS
+  return { angle: arm.angle + velocity * STEP_SECONDS, velocity }
+}
