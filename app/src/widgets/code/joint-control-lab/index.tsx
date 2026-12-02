@@ -208,26 +208,16 @@ export default function JointControlLab() {
           }
         >
           <section className="panel joint-lab__stage" aria-label="Joint motion">
-            <div className="joint-lab__motion">
-              <JointArm angle={sample.angle} target={sample.target} length={length} pulsing={pulsing} paused={paused} />
-              <div className="joint-lab__result" role="status">
-                {lastResult && (
-                  <p>
-                    <strong>{lastResult.reached ? 'Target reached' : 'Target not reached'}</strong>
-                    <span>{lastResult.reached ? `${lastResult.angle.toFixed(0)}° in ${lastResult.elapsed.toFixed(2)} s` : `${lastResult.angle.toFixed(0)}° timed out`}</span>
-                  </p>
-                )}
-              </div>
-            </div>
+            <p className="joint-lab__result" role="status">
+              {lastResult?.reached ? `Target reached in ${lastResult.elapsed.toFixed(2)} s` : ''}
+            </p>
+            <JointArm angle={sample.angle} target={sample.target} length={length} pulsing={pulsing} paused={paused} />
             <div className="joint-lab__arm-legend"><span>Arm</span><span>Target</span></div>
             <MetricsDisplay className="joint-lab__metrics" metrics={[
               { label: 'Target angle', value: `${sample.target.toFixed(0)}°` },
               { label: 'Actual angle', value: `${sample.angle.toFixed(1)}°` },
               { label: 'Angle error', value: `${sample.error.toFixed(1)}°` },
             ]} />
-            <p className="helper-text joint-lab__status">
-              {paused ? 'Paused' : `Moving toward ${sample.target.toFixed(0)}°`}
-            </p>
           </section>
         </WidgetShell>
         <JointGraphs samples={view.samples} events={view.events} start={view.plotStart} />

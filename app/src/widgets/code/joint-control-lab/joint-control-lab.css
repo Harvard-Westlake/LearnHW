@@ -39,20 +39,11 @@
   gap: .75rem;
 }
 
-.joint-lab__motion {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(8rem, 25%);
-  align-items: center;
-}
-
-.joint-lab__result p {
-  display: grid;
-  gap: .25rem;
+.joint-lab__result {
+  min-height: 1.5em;
   margin: 0;
-  padding: .65rem;
-  border-left: 2px solid var(--hw-brand-red);
-  background: var(--hw-secondary-khaki-20);
-  font-size: .875rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 
 .joint-lab__arm {
@@ -132,10 +123,6 @@
 .joint-lab__metrics {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   font-variant-numeric: tabular-nums;
-}
-
-.joint-lab__status {
-  margin: 0;
 }
 
 .joint-lab .helper-text {
