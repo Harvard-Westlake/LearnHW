@@ -2,8 +2,17 @@ import { describe, expect, it } from 'vitest'
 import { openLoopTorque, pidTorque } from './controllers'
 import { createSimulation, DEFAULT_SETTINGS, readSample, stepSimulation, switchMode } from './model'
 import { gravityCounterTorque, rotationalInertia, stepArm, STEP_SECONDS } from './physics'
+import { parseSettings } from './settings'
 
 const arm = { mass: 1, length: 0.6, gravity: 9.81 }
+
+describe('saved settings', () => {
+  it('restores valid inputs and fills in defaults for invalid fields', () => {
+    const loaded = parseSettings('{"mode":"open","mass":2,"gravity":9.81,"length":-1,"kp":"4","ki":2.06}')
+    expect(loaded).toEqual({ ...DEFAULT_SETTINGS, mode: 'open', mass: 2, gravity: 9.81, ki: 2.1 })
+    expect(parseSettings('null')).toEqual(DEFAULT_SETTINGS)
+  })
+})
 
 describe('joint physics', () => {
   it('scales horizontal holding torque with mass and reverses its sign across vertical', () => {

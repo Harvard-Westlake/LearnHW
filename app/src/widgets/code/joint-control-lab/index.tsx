@@ -3,18 +3,8 @@ import { MetricsDisplay, WidgetShell } from '../../../components/widget'
 import { JointGraphs, type PlotEvent } from './graphs'
 import { createSimulation, DEFAULT_SETTINGS, HISTORY_SECONDS, readSample, stepSimulation, switchMode, type Mode, type Sample, type Settings } from './model'
 import { STEP_SECONDS } from './physics'
+import { loadSettings, saveSettings, sliders } from './settings'
 import './joint-control-lab.css'
-
-type SliderKey = Exclude<keyof Settings, 'mode'>
-
-const sliders: { key: SliderKey; label: string; unit: string; min: number; max: number; step: number }[] = [
-  { key: 'mass', label: 'Arm mass', unit: 'kg', min: 0.5, max: 3, step: 0.1 },
-  { key: 'length', label: 'Arm length', unit: 'm', min: 0.4, max: 1.2, step: 0.05 },
-  { key: 'gravity', label: 'Gravity', unit: 'm/s²', min: 0, max: 15, step: 0.01 },
-  { key: 'kp', label: 'P gain', unit: '', min: 0, max: 24, step: 0.1 },
-  { key: 'ki', label: 'I gain', unit: '', min: 0, max: 8, step: 0.1 },
-  { key: 'kd', label: 'D gain', unit: '', min: 0, max: 6, step: 0.1 },
-]
 
 const modes: { value: Mode; label: string }[] = [
   { value: 'open', label: 'Open Loop' },
@@ -56,7 +46,7 @@ function JointArm({ angle, target, length }: { angle: number; target: number; le
 
 /** Run the simulation independently of slider edits and render its current state. */
 export default function JointControlLab() {
-  const [settings, setSettings] = useState(DEFAULT_SETTINGS)
+  const [settings, setSettings] = useState(loadSettings)
   const [paused, setPaused] = useState(false)
   const desired = useRef(settings)
   const simulation = useRef(createSimulation(settings.mode))
@@ -115,6 +105,7 @@ export default function JointControlLab() {
     const next = { ...desired.current, ...changes }
     desired.current = next
     setSettings(next)
+    saveSettings(next)
   }
 
   /** Restore defaults and immediately restart the simulation. */
