@@ -171,6 +171,26 @@
   gap: .35rem;
 }
 
+.joint-lab__explanation {
+  margin-top: .75rem;
+  border-top: 1px solid var(--hw-border);
+  padding-top: .5rem;
+  font-size: .9rem;
+}
+
+.joint-lab__explanation summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.joint-lab__explanation dt {
+  font-weight: 700;
+}
+
+.joint-lab__explanation dd {
+  margin: 0 0 .5rem;
+}
+
 @media (max-width: 720px) {
   .joint-lab__shell.widget-shell--two-col {
     grid-template-areas: "main" "controls";

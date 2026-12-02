@@ -146,6 +146,9 @@ export default function JointControlLab() {
                   </button>
                 ))}
               </div>
+              <p className="helper-text joint-lab__status">
+                {settings.mode === 'open' ? 'The motor plays preset torque pulses for each move.' : 'The motor adjusts its torque using the measured angle and speed.'}
+              </p>
               <div className="joint-lab__sliders">
                 {sliders.map(({ key, label, unit, ...range }) => (
                   <div key={key} className="joint-lab__slider">

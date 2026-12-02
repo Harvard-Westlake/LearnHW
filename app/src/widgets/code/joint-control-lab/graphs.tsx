@@ -1,5 +1,6 @@
 import { useId } from 'react'
 import { HISTORY_SECONDS, type Sample } from './model'
+import PidExplanation from './PidExplanation'
 
 export interface PlotEvent {
   time: number
@@ -98,6 +99,7 @@ export function JointGraphs({ samples, events }: { samples: Sample[]; events: Pl
                   </li>
                 ))}
               </ul>
+              {traces.some(trace => trace.key === 'motor') && <PidExplanation />}
             </section>
           )
         })}
