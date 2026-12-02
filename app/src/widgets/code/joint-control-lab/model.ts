@@ -23,7 +23,6 @@ export interface Simulation extends ArmState {
   target: number
   plannedTravel: number
   targetStep: number
-  previousTargetStep: number
   pulseStep: number
   arrivalStep: number | null
   targetPattern: TargetPattern
@@ -66,7 +65,6 @@ export function createSimulation(
     target: plannedTravel,
     plannedTravel,
     targetStep: 0,
-    previousTargetStep: 0,
     pulseStep: 0,
     arrivalStep: null,
     targetPattern,
@@ -134,7 +132,6 @@ export function stepSimulation(state: Simulation, settings: Settings, random = M
       plannedTravel: target - arm.angle,
       returning,
       targetStep: step,
-      previousTargetStep: state.targetStep,
       pulseStep: step,
       arrivalStep: null,
       accumulatedError: 0,

@@ -11,7 +11,7 @@ const PLOT_INTERVAL_SECONDS = 1 / 25
 /** Build a display snapshot from the same state and settings. */
 function snapshot(state: Simulation, settings: Settings) {
   return { sample: readSample(state, settings), length: settings.length, lastResult: state.lastResult,
-    plotStart: state.previousTargetStep * STEP_SECONDS,
+    plotStart: state.targetStep * STEP_SECONDS,
     pulsing: state.arrivalStep !== null && (state.step - state.arrivalStep) * STEP_SECONDS < 0.6 }
 }
 
@@ -76,11 +76,11 @@ export default function JointControlLab() {
         remaining -= STEP_SECONDS
         if (next.targetStep !== targetStep || next.lastResult !== lastResult) {
           const changed = readSample(next, inputs)
-          if (next.lastResult && next.lastResult !== lastResult) {
-            const result = next.lastResult.reached ? 'Target reached' : 'Target not reached'
-            events.push({ time: changed.time, label: `${result} (${next.lastResult.angle.toFixed(0)}°)` })
+          if (next.targetStep !== targetStep) {
+            events.push({ time: changed.time, label: `New target ${changed.target.toFixed(0)}°` })
+          } else if (next.lastResult?.reached) {
+            events.push({ time: changed.time, label: `Target reached (${next.lastResult.angle.toFixed(0)}°)` })
           }
-          if (next.targetStep !== targetStep) events.push({ time: changed.time, label: `New target ${changed.target.toFixed(0)}°` })
           samples.push(changed)
         }
       }

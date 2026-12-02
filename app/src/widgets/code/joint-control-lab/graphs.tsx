@@ -77,12 +77,12 @@ export const JointGraphs = memo(function JointGraphs({ samples, events, start }:
                   </g>
                 ))}
                 {[start, start + duration / 2, end].map(time => (
-                  <text key={time} x={x(time)} y="142" textAnchor="middle">{axisNumber.format(time)} s</text>
+                  <text key={time} x={x(time)} y="142" textAnchor="middle">{axisNumber.format(time - start)} s</text>
                 ))}
                 <g clipPath={`url(#${clipId})`}>
                   {events.map(({ time, label }, eventIndex) => (
                     <line key={`${time}-${eventIndex}`} className="joint-lab__event-line"
-                      x1={x(time)} x2={x(time)} y1="12" y2="124"><title>{label} at {time.toFixed(2)} s</title></line>
+                      x1={x(time)} x2={x(time)} y1="12" y2="124"><title>{label} at {(time - start).toFixed(2)} s</title></line>
                   ))}
                   {traces.map(({ key, dash }) => (
                     <path key={key} className={`joint-lab__trace joint-lab__trace--${key}`}
