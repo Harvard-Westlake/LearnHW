@@ -1,6 +1,14 @@
 import { Link } from 'react-router-dom'
 import { MATH_WIDGETS } from './widgetMaps'
 
+const mathCards = {
+  ...MATH_WIDGETS,
+  'taylor-series-explorer': {
+    title: 'Taylor Series Explorer',
+    blurb: 'Build a Taylor polynomial one term at a time and see how well it approximates a function near the center.',
+  },
+}
+
 export default function Math() {
   return (
     <main className="page">
@@ -22,7 +30,7 @@ export default function Math() {
 
         <h2 className="h5 eyebrow" style={{ marginTop: '2rem' }}>Interactive Tools</h2>
         <div className="widgets-grid">
-          {Object.entries(MATH_WIDGETS).map(([slug, w]) => (
+          {Object.entries(mathCards).map(([slug, w]) => (
             <Link key={slug} className="widget-card" to={`/math/${slug}`}>
               <div className="title-row">
                 <h3>{w.title}</h3>
