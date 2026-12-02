@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { openLoopTorque, pidTorque } from './controllers'
 import { gravityCounterTorque, rotationalInertia, stepArm, STEP_SECONDS } from './physics'
 
 const arm = { mass: 1, length: 0.6, gravity: 9.81 }
@@ -25,5 +26,28 @@ describe('joint physics', () => {
     const heavy = stepArm(start, { ...arm, mass: 2 }, 1)
     expect(light.velocity).toBeCloseTo(STEP_SECONDS / rotationalInertia(arm))
     expect(heavy.velocity).toBeCloseTo(light.velocity / 2)
+  })
+})
+
+describe('joint controllers', () => {
+  it('adds the P, I and D contributions from the worked example', () => {
+    const torque = pidTorque({ kp: 4, ki: 2, kd: 1 }, 0.5, 0.3, 0.8)
+    expect(torque.p).toBe(2)
+    expect(torque.i).toBe(0.6)
+    expect(torque.d).toBe(-0.8)
+    expect(torque.motor).toBeCloseTo(1.8)
+  })
+
+  it('keeps D tied to motion when the target changes', () => {
+    const gains = { kp: 4, ki: 2, kd: 1 }
+    expect(pidTorque(gains, 0.5, 0, 0.8).d).toBe(pidTorque(gains, -0.5, 0, 0.8).d)
+  })
+
+  it('plays fixed drive and braking pulses before releasing the motor', () => {
+    expect(openLoopTorque(1, 0)).toBeGreaterThan(0)
+    expect(openLoopTorque(1, 0.2)).toBe(openLoopTorque(1, 0))
+    expect(openLoopTorque(1, 0.5)).toBeLessThan(0)
+    expect(openLoopTorque(-1, 0.5)).toBe(-openLoopTorque(1, 0.5))
+    expect(openLoopTorque(1, 0.9)).toBe(0)
   })
 })
