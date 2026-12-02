@@ -10,12 +10,13 @@
   gap: .5rem;
 }
 
-.joint-lab__target-controls {
+.joint-lab__target-controls.panel {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: .5rem .75rem;
+  border-bottom: 1px solid var(--hw-border);
 }
 
 .joint-lab__position-form,
@@ -164,11 +165,29 @@
   color: var(--hw-secondary-black);
 }
 
+.joint-lab__shell.widget-shell {
+  margin-top: 0;
+}
+
+.joint-lab__shell > .widget-shell__controls,
+.joint-lab__shell > .widget-shell__main {
+  padding-top: .75rem;
+}
+
+.joint-lab__shell > .widget-shell__controls {
+  align-self: stretch;
+  border-right: 1px solid var(--hw-border);
+}
+
 .joint-lab__shell .widget-shell__main,
 .joint-lab__plot-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: .75rem;
+}
+
+.joint-lab__plots {
+  border-top: 1px solid var(--hw-border);
 }
 
 .joint-lab__plot h2 {
@@ -261,5 +280,9 @@
 
   .joint-lab__shell.widget-shell--two-col {
     grid-template-areas: "main" "controls";
+  }
+
+  .joint-lab__shell > .widget-shell__controls {
+    border-right: 0;
   }
 }
