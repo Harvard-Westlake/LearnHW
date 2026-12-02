@@ -1,16 +1,15 @@
 // Every derivative of e^x equals 1 at the origin, so its coefficient is 1/n!.
-const exponentialCoefficients = [1]
-let factorial = 1
+const factorials = [1]
 for (let order = 1; order <= 12; order += 1) {
-  factorial *= order
-  exponentialCoefficients.push(1 / factorial)
+  factorials.push(order * factorials[order - 1])
 }
 
 export const EXPONENTIAL_EXAMPLE = {
   center: 0,
   initialProbe: 1,
   evaluate: Math.exp,
-  coefficients: Object.freeze(exponentialCoefficients),
+  factorials: Object.freeze(factorials),
+  coefficients: Object.freeze(factorials.map(factorial => 1 / factorial)),
 } as const
 
 /** Evaluate the partial sum through the given order using Horner's method in x − center. */

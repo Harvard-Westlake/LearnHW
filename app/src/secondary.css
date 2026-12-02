@@ -3569,6 +3569,7 @@ code:not(pre code) {
 .xp-equation-strip .katex { font-size: .96rem; }
 /* Nine-column forms (the log's a·log_b(p(x − h)) + k) need a smaller size to fit the 309px column. */
 .xp-equation-strip--dense .katex { font-size: .82rem; }
+.xp-equation-strip--wrap { display: flex; flex-wrap: wrap; }
 
 /* Parameter colors. One per term: used by the equation chip, the letter
    chip in the row, the slider thumb, and the glyph's curve. */
