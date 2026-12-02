@@ -1,6 +1,5 @@
 import { memo, useId } from 'react'
 import type { Sample } from './model'
-import PidExplanation from './PidExplanation'
 
 export interface PlotEvent {
   time: number
@@ -95,7 +94,6 @@ export const JointGraphs = memo(function JointGraphs({ samples, events, start }:
                   </li>
                 ))}
               </ul>
-              {traces.some(trace => trace.key === 'motor') && <PidExplanation />}
             </section>
           )
         })}

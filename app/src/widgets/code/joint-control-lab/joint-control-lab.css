@@ -216,11 +216,13 @@
   gap: .75rem;
 }
 
-.joint-lab__plot {
+.joint-lab__plot,
+.joint-lab__explanation {
   position: relative;
 }
 
-.joint-lab__plot::before {
+.joint-lab__plot::before,
+.joint-lab__explanation::before {
   position: absolute;
   inset-block-start: 0;
   inset-inline: calc(-1 * var(--joint-lab-column-gap)) 0;
@@ -291,10 +293,8 @@
 }
 
 .joint-lab__explanation {
-  margin-top: .75rem;
-  border-top: 1px solid var(--hw-border);
-  padding-top: .5rem;
-  font-size: .9rem;
+  padding: .65rem .75rem;
+  font-size: 1rem;
 }
 
 .joint-lab__explanation summary {

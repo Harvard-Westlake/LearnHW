@@ -3,6 +3,7 @@ import { MetricsDisplay, WidgetShell } from '../../../components/widget'
 import { DEFAULT_ARM, DEFAULT_GAINS } from './controllers'
 import { JointGraphs, type PlotEvent } from './graphs'
 import { createSimulation, readSample, stepSimulation, type Sample, type Settings, type Simulation, type TargetPattern } from './model'
+import PidExplanation from './PidExplanation'
 import { STEP_SECONDS } from './physics'
 import { loadSettings, parseTargetDegrees, saveSettings, sliders } from './settings'
 import './joint-control-lab.css'
@@ -243,6 +244,7 @@ export default function JointControlLab() {
               { label: 'Angle error', value: `${sample.error.toFixed(1)}°` },
             ]} />
           </section>
+          <PidExplanation />
           <JointGraphs samples={view.samples} events={view.events} start={view.plotStart} />
         </WidgetShell>
       </div>
