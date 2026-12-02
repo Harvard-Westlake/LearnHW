@@ -7,6 +7,17 @@ export default function Code() {
       <div className="container widgets-page">
         <h1 className="h1">Computer Science</h1>
 
+        <h2 className="h5 eyebrow" style={{ marginTop: '2rem' }}>Robotics</h2>
+        <div className="widgets-grid">
+          <Link className="widget-card" to="/code/joint-control-lab">
+            <div className="title-row">
+              <h3>Robot Joint Control Lab</h3>
+            </div>
+            <p>Compare Open Loop and PID as you tune a simulated arm and graph its motion and torque.</p>
+            <span className="button">Open</span>
+          </Link>
+        </div>
+
         <h2 className="h5 eyebrow" style={{ marginTop: '2rem' }}>Websites &amp; Hosting</h2>
         <div className="widgets-grid">
           {['website-anatomy', 'website-hosting'].map(slug => {
