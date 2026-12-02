@@ -1,0 +1,100 @@
+.joint-lab__controls,
+.joint-lab__sliders {
+  display: grid;
+  gap: .65rem;
+}
+
+.joint-lab__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+.joint-lab__slider-label {
+  display: flex;
+  justify-content: space-between;
+  gap: .5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.joint-lab__slider .range {
+  display: block;
+  margin: .25rem 0;
+}
+
+.joint-lab__slider .range:disabled {
+  opacity: .45;
+}
+
+.joint-lab__stage {
+  display: grid;
+  gap: .75rem;
+}
+
+.joint-lab__arm {
+  display: block;
+  width: 100%;
+  max-height: 15rem;
+  fill: var(--hw-secondary-black);
+  font-size: .75rem;
+}
+
+.joint-lab__guide {
+  fill: none;
+  stroke: var(--hw-border);
+}
+
+.joint-lab__link {
+  stroke: var(--hw-brand-black);
+  stroke-width: 10;
+  stroke-linecap: round;
+}
+
+.joint-lab__pivot {
+  fill: var(--hw-secondary-black);
+}
+
+.joint-lab__target {
+  fill: none;
+  stroke: var(--hw-brand-red);
+  stroke-width: 2;
+}
+
+.joint-lab__target line {
+  stroke-dasharray: 4 4;
+}
+
+.joint-lab__arm-legend {
+  display: flex;
+  justify-content: center;
+  gap: 1rem;
+  font-size: .875rem;
+}
+
+.joint-lab__arm-legend span::before {
+  display: inline-block;
+  width: 1rem;
+  margin-right: .35rem;
+  border-top: 2px solid;
+  vertical-align: middle;
+  content: '';
+}
+
+.joint-lab__arm-legend span + span::before {
+  border-top: 2px dashed var(--hw-brand-red);
+}
+
+.joint-lab__metrics {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  font-variant-numeric: tabular-nums;
+}
+
+.joint-lab__status {
+  margin: 0;
+}
+
+@media (max-width: 720px) {
+  .joint-lab__shell.widget-shell--two-col {
+    grid-template-areas: "main" "controls";
+  }
+}
