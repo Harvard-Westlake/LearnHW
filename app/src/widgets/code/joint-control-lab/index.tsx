@@ -19,7 +19,7 @@ function snapshot(state: ReturnType<typeof createSimulation>, settings: Settings
 /** Start a new display history with the initial target marker. */
 function initialView(settings: Settings) {
   const view = snapshot(createSimulation(settings.mode), settings)
-  return { ...view, samples: [view.sample], events: [{ time: 0, label: 'New target 45°' }] }
+  return { ...view, samples: [view.sample], events: [{ time: 0, label: `New target ${view.sample.target.toFixed(0)}°` }] }
 }
 
 /** Draw the actual arm and target around a common pivot. */
@@ -32,8 +32,8 @@ function JointArm({ angle, target, length }: { angle: number; target: number; le
         <path className="joint-lab__guide" d="M0 -108V108M-108 0H108" />
         <text x="6" y="107">0°</text>
         <g transform={`rotate(${-target})`} className="joint-lab__target">
-          <line y2={reach} />
-          <circle cy={reach} r="5" />
+          <line y2={reach + 9} />
+          <circle cy={reach + 9} r="4" />
         </g>
         <g transform={`rotate(${-(angle % 360)})`}>
           <line className="joint-lab__link" y2={reach} />

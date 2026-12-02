@@ -93,6 +93,10 @@
   margin: 0;
 }
 
+.joint-lab .helper-text {
+  color: var(--hw-secondary-black);
+}
+
 .joint-lab__plots {
   display: grid;
   gap: .75rem;
@@ -192,6 +196,11 @@
 }
 
 @media (max-width: 720px) {
+  body:has(.joint-lab) .hw-topnav__inner > .hw-nav {
+    grid-column: 1 / -1;
+    flex-wrap: wrap;
+  }
+
   .joint-lab__shell.widget-shell--two-col {
     grid-template-areas: "main" "controls";
   }
