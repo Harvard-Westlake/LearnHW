@@ -3845,8 +3845,10 @@ code:not(pre code) {
   margin: 0 auto;
 }
 
+.xp-graph--selectable { cursor: crosshair; touch-action: pan-y; user-select: none; }
 .xp-graph--pannable { cursor: grab; touch-action: none; user-select: none; }
 .xp-graph--dragging { cursor: grabbing; }
+.xp-graph--selectable.xp-graph--dragging { cursor: ew-resize; }
 
 .xp-graph {
   display: block;
@@ -3892,6 +3894,11 @@ code:not(pre code) {
   stroke: var(--hw-gold);
   stroke-width: 3;
   stroke-dasharray: 10 10;
+}
+
+.xp-graph__probe-gap {
+  stroke: var(--hw-secondary-blue);
+  stroke-width: 3;
 }
 
 .xp-graph__point {
