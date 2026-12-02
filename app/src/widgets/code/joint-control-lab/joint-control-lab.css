@@ -4,6 +4,11 @@
   gap: .65rem;
 }
 
+.joint-lab__controls.panel {
+  --joint-lab-controls-inset: .75rem;
+  padding-inline: var(--joint-lab-controls-inset);
+}
+
 .joint-lab__buttons {
   display: flex;
   flex-wrap: wrap;
@@ -63,9 +68,17 @@
 }
 
 .joint-lab__slider--pid-start {
-  border-top: 1px solid var(--hw-border);
+  position: relative;
   margin-top: .55rem;
   padding-top: 1.2rem;
+}
+
+.joint-lab__slider--pid-start::before {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0 calc(-1 * var(--joint-lab-controls-inset));
+  border-top: 1px solid var(--hw-border);
+  content: '';
 }
 
 .joint-lab__stage {
@@ -310,5 +323,9 @@
 
   .joint-lab__shell > .widget-shell__controls {
     border-right: 0;
+  }
+
+  .joint-lab__slider--pid-start::before {
+    inset-inline-end: 0;
   }
 }

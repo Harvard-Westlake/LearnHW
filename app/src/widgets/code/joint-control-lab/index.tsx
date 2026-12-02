@@ -213,7 +213,12 @@ export default function JointControlLab() {
                       aria-describedby={help ? `joint-${key}-help` : undefined}
                       list={key === 'gravity' ? 'joint-gravity-reference' : undefined}
                       onChange={event => updateSettings({ [key]: event.currentTarget.valueAsNumber })} />
-                    {help && <span className="helper-text" id={`joint-${key}-help`}>{help}</span>}
+                    {help && (
+                      <div className="helper-text" id={`joint-${key}-help`}>
+                        <div>{help.description}</div>
+                        <div><strong>Tip:</strong> {help.tip}</div>
+                      </div>
+                    )}
                   </div>
                 ))}
                 <datalist id="joint-gravity-reference"><option value="9.81" label="Earth gravity" /></datalist>

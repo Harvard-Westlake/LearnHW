@@ -3,16 +3,33 @@ import { DEFAULT_SETTINGS, type Settings } from './model'
 export const SETTINGS_KEY = 'learnhw.joint-control-lab.settings.v1'
 type SliderKey = Exclude<keyof Settings, 'mode' | 'targetPattern' | 'targetDegrees'>
 
-export const sliders: { key: SliderKey; label: string; unit: string; min: number; max: number; step: number; help?: string }[] = [
+export const sliders: {
+  key: SliderKey
+  label: string
+  unit: string
+  min: number
+  max: number
+  step: number
+  help?: { description: string; tip: string }
+}[] = [
   { key: 'mass', label: 'Arm mass', unit: 'kg', min: 0.5, max: 3, step: 0.1 },
   { key: 'length', label: 'Arm length', unit: 'm', min: 0.4, max: 1.2, step: 0.05 },
   { key: 'gravity', label: 'Gravity', unit: 'm/s²', min: 0, max: 15, step: 0.01 },
   { key: 'kp', label: 'P gain', unit: '', min: 0, max: 24, step: 0.1,
-    help: 'P pushes harder when the angle error is larger. Try raising it a little if the arm is still moving toward the target when time runs out.' },
+    help: {
+      description: 'P pushes harder when the angle error is larger.',
+      tip: 'Try raising it a little if the arm is still moving toward the target when time runs out.',
+    } },
   { key: 'ki', label: 'I gain', unit: '', min: 0, max: 8, step: 0.1,
-    help: 'I builds torque while an error persists. Try raising it a little if gravity makes the arm stop short and the error stays away from zero.' },
+    help: {
+      description: 'I builds torque while an error persists.',
+      tip: 'Try raising it a little if gravity makes the arm stop short and the error stays away from zero.',
+    } },
   { key: 'kd', label: 'D gain', unit: '', min: 0, max: 6, step: 0.1,
-    help: 'D brakes the arm as it moves. Try raising it a little if the error keeps crossing zero as the arm swings past the target.' },
+    help: {
+      description: 'D brakes the arm as it moves.',
+      tip: 'Try raising it a little if the error keeps crossing zero as the arm swings past the target.',
+    } },
 ]
 
 /** Recover each valid input independently and use defaults for missing or invalid fields. */
