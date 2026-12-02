@@ -6,6 +6,8 @@ import { STEP_SECONDS } from './physics'
 import { loadSettings, parseTargetDegrees, saveSettings, sliders } from './settings'
 import './joint-control-lab.css'
 
+const PLOT_INTERVAL_SECONDS = 1 / 25
+
 /** Build a display snapshot from the same state and settings. */
 function snapshot(state: Simulation, settings: Settings) {
   return { sample: readSample(state, settings), length: settings.length, lastResult: state.lastResult,
@@ -85,12 +87,17 @@ export default function JointControlLab() {
       simulation.current = next
       const current = snapshot(next, inputs)
       const cutoff = current.plotStart
-      setView(previous => ({
-        ...current,
-        samples: [...previous.samples.filter(sample => sample.time >= cutoff && sample.time < current.sample.time),
-          ...samples.filter(sample => sample.time >= cutoff && sample.time < current.sample.time), current.sample],
-        events: [...previous.events.filter(event => event.time >= cutoff), ...events],
-      }))
+      setView(previous => {
+        const plotTime = previous.samples[previous.samples.length - 1].time
+        const updatePlot = events.length > 0 || current.sample.time - plotTime >= PLOT_INTERVAL_SECONDS - STEP_SECONDS / 2
+        if (!updatePlot) return { ...previous, ...current }
+        return {
+          ...current,
+          samples: [...previous.samples.filter(sample => sample.time >= cutoff && sample.time < current.sample.time),
+            ...samples.filter(sample => sample.time >= cutoff && sample.time < current.sample.time), current.sample],
+          events: events.length === 0 ? previous.events : [...previous.events.filter(event => event.time >= cutoff), ...events],
+        }
+      })
       frame = requestAnimationFrame(animate)
     }
 
@@ -137,6 +144,17 @@ export default function JointControlLab() {
     setPaused(false)
   }
 
+  /** Freeze the plots at the same sample shown by the arm when pausing. */
+  function togglePaused() {
+    if (!paused) {
+      setView(previous => ({
+        ...previous,
+        samples: [...previous.samples.filter(sample => sample.time < previous.sample.time), previous.sample],
+      }))
+    }
+    setPaused(!paused)
+  }
+
   const { sample, length, lastResult, pulsing } = view
   return (
     <main className="page joint-lab">
@@ -181,7 +199,7 @@ export default function JointControlLab() {
                 <datalist id="joint-gravity-reference"><option value="9.81" label="Earth gravity" /></datalist>
               </div>
               <div className="joint-lab__buttons">
-                <button type="button" className="btn btn--outline" onClick={() => setPaused(value => !value)}>
+                <button type="button" className="btn btn--outline" onClick={togglePaused}>
                   {paused ? 'Resume' : 'Pause'}
                 </button>
                 <button type="button" className="btn btn--outline" onClick={reset}>Reset Inputs</button>

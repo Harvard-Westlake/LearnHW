@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { memo, useId } from 'react'
 import type { Sample } from './model'
 import PidExplanation from './PidExplanation'
 
@@ -47,7 +47,7 @@ function tracePath(samples: Sample[], key: TraceKey, x: (time: number) => number
 }
 
 /** Render plots on a common time window with signed axes and current readouts. */
-export function JointGraphs({ samples, events, start }: { samples: Sample[]; events: PlotEvent[]; start: number }) {
+export const JointGraphs = memo(function JointGraphs({ samples, events, start }: { samples: Sample[]; events: PlotEvent[]; start: number }) {
   const baseId = useId()
   const latest = samples[samples.length - 1]
   const end = Math.max(start + 2, latest.time)
@@ -107,4 +107,4 @@ export function JointGraphs({ samples, events, start }: { samples: Sample[]; eve
       </div>
     </section>
   )
-}
+})

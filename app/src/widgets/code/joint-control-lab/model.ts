@@ -47,6 +47,11 @@ function displayAngle(angle: number) {
   return degrees >= -180 && degrees < 180 ? degrees : (((degrees + 180) % 360 + 360) % 360) - 180
 }
 
+/** Preserve complete turns on set sweeps and wrap random positions around the dial. */
+function sampleAngle(angle: number, pattern: TargetPattern) {
+  return pattern === 'set' ? angle * DEGREES_PER_RADIAN : displayAngle(angle)
+}
+
 /** Start the arm at rest, pointed up, with the first target already selected. */
 export function createSimulation(
   mode: Mode,
@@ -78,22 +83,25 @@ export function switchMode(state: Simulation, mode: Mode): Simulation {
   return { ...state, mode, accumulatedError: 0, pulseStep: state.step }
 }
 
-/** Read motion and torques at the same simulated instant. */
-export function readSample(state: Simulation, settings: Settings) {
+/** Calculate the motor command without converting angles for the display. */
+function readTorques(state: Simulation, settings: Settings) {
   const error = state.target - state.angle
-  const contributions = state.mode === 'pid'
+  return state.mode === 'pid'
     ? pidTorque(settings, error, state.accumulatedError, state.velocity)
     : { p: null, i: null, d: null, motor: openLoopTorque(state.plannedTravel, (state.step - state.pulseStep) * STEP_SECONDS) }
+}
 
+/** Read motion and torques at the same simulated instant. */
+export function readSample(state: Simulation, settings: Settings) {
   return {
     time: state.step * STEP_SECONDS,
-    angle: state.targetPattern === 'set' ? state.angle * DEGREES_PER_RADIAN : displayAngle(state.angle),
+    angle: sampleAngle(state.angle, state.targetPattern),
     velocity: state.velocity * DEGREES_PER_RADIAN,
-    target: state.targetPattern === 'set' ? state.target * DEGREES_PER_RADIAN : displayAngle(state.target),
+    target: sampleAngle(state.target, state.targetPattern),
     wrapsAngle: state.targetPattern === 'random',
-    error: error * DEGREES_PER_RADIAN,
+    error: (state.target - state.angle) * DEGREES_PER_RADIAN,
     mode: state.mode,
-    ...contributions,
+    ...readTorques(state, settings),
     gravity: gravityCounterTorque(settings, state.angle),
   }
 }
@@ -102,8 +110,7 @@ export type Sample = ReturnType<typeof readSample>
 
 /** Advance physics, holding a reached target briefly so its marker can pulse. */
 export function stepSimulation(state: Simulation, settings: Settings, random = Math.random): Simulation {
-  const sample = readSample(state, settings)
-  const arm = stepArm(state, settings, sample.motor)
+  const arm = stepArm(state, settings, readTorques(state, settings).motor)
   const nearTarget = Math.abs(state.target - arm.angle) <= ANGLE_TOLERANCE
     && Math.abs(arm.velocity) <= VELOCITY_TOLERANCE
   const dwell = nearTarget ? state.dwell + 1 : 0
@@ -132,13 +139,15 @@ export function stepSimulation(state: Simulation, settings: Settings, random = M
       arrivalStep: null,
       accumulatedError: 0,
       dwell: 0,
-      lastResult: timedOut ? { angle: sample.target, reached: false, elapsed: (step - state.targetStep) * STEP_SECONDS } : state.lastResult,
+      lastResult: timedOut
+        ? { angle: sampleAngle(state.target, state.targetPattern), reached: false, elapsed: (step - state.targetStep) * STEP_SECONDS }
+        : state.lastResult,
     }
   }
 
   if (state.arrivalStep === null && dwell >= DWELL_STEPS) {
     next.arrivalStep = step
-    next.lastResult = { angle: sample.target, reached: true, elapsed: (step - state.targetStep) * STEP_SECONDS }
+    next.lastResult = { angle: sampleAngle(state.target, state.targetPattern), reached: true, elapsed: (step - state.targetStep) * STEP_SECONDS }
   }
   return next
 }
