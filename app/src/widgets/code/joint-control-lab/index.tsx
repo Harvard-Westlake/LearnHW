@@ -182,7 +182,7 @@ export default function JointControlLab() {
           controls={
             <section className="panel joint-lab__controls" aria-label="Simulation controls">
               <div className="joint-lab__sliders">
-                {sliders.map(({ key, label, unit, ...range }) => (
+                {sliders.map(({ key, label, unit, help, ...range }) => (
                   <div key={key} className="joint-lab__slider">
                     <div className="joint-lab__slider-label">
                       <label className="label" htmlFor={`joint-${key}`}>{label}</label>
@@ -191,9 +191,10 @@ export default function JointControlLab() {
                     <input id={`joint-${key}`} className="range" type="range" {...range}
                       value={settings[key]}
                       aria-valuetext={unit ? `${settings[key]} ${unit}` : undefined}
+                      aria-describedby={`joint-${key}-help`}
                       list={key === 'gravity' ? 'joint-gravity-reference' : undefined}
                       onChange={event => updateSettings({ [key]: event.currentTarget.valueAsNumber })} />
-                    {key === 'gravity' && <span className="helper-text">Earth gravity is 9.81 m/s²</span>}
+                    <span className="helper-text" id={`joint-${key}-help`}>{help}</span>
                   </div>
                 ))}
                 <datalist id="joint-gravity-reference"><option value="9.81" label="Earth gravity" /></datalist>
