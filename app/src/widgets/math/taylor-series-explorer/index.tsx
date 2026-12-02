@@ -1,5 +1,7 @@
-import { CoordinatePlane, PlotFrame } from '../../../components/explorer'
-import { createPlane } from '../../../utils/plane'
+import { CoordinatePlane, Legend, PlotFrame } from '../../../components/explorer'
+import { Tex } from '../../../components/tex'
+import { createPlane, curvePath, samplePoints } from '../../../utils/plane'
+import { evaluateTaylorPolynomial, EXPONENTIAL_EXAMPLE } from './math'
 
 const plane = createPlane({
   width: 760,
@@ -10,6 +12,15 @@ const plane = createPlane({
   yMin: -2,
   yMax: 6,
 })
+
+const { center, coefficients, evaluate } = EXPONENTIAL_EXAMPLE
+const order = 0
+const functionPath = curvePath(samplePoints(plane, evaluate), plane)
+const polynomialPath = curvePath(
+  samplePoints(plane, x => evaluateTaylorPolynomial(x, center, coefficients, order)),
+  plane,
+)
+const centerX = plane.mapX(center)
 
 export default function TaylorSeriesExplorer() {
   return (
@@ -40,9 +51,29 @@ export default function TaylorSeriesExplorer() {
               <CoordinatePlane
                 plane={plane}
                 id="taylor-graph"
-                title="Taylor series coordinate plane"
-                desc="An empty coordinate grid for plotting a function and its Taylor polynomials."
-              />
+                title="Exponential function and its Taylor polynomial"
+                desc="The dashed exponential curve and the horizontal line y equals 1 meet at the expansion center, x equals 0."
+              >
+                <line
+                  x1={centerX}
+                  y1={plane.margin.top}
+                  x2={centerX}
+                  y2={plane.margin.top + plane.plotHeight}
+                  className="xp-graph__guide"
+                />
+                <path d={functionPath} className="xp-graph__curve xp-graph__curve--parent" />
+                <path d={polynomialPath} className="xp-graph__curve xp-graph__curve--transformed" />
+              </CoordinatePlane>
+
+              <div className="xp-plot-foot">
+                <Legend
+                  items={[
+                    { kind: 'parent', label: <Tex tex="f(x) = e^x" /> },
+                    { kind: 'transformed', label: <Tex tex={`P_{${order}}(x) = ${coefficients[order]}`} /> },
+                    { kind: 'guide', label: <>Center <Tex tex={`x = ${center}`} /></> },
+                  ]}
+                />
+              </div>
             </PlotFrame>
           </div>
 
