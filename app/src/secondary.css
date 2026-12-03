@@ -3744,6 +3744,13 @@ code:not(pre code) {
 .xp-controls-panel__actions .btn { min-height: 36px; }
 .xp-controls-panel__actions .xp-presets-trigger { flex: 1 1 auto; }
 .taylor-order-input { width: 4.5rem; min-height: 36px; }
+.taylor-order-range-labels {
+  display: flex;
+  justify-content: space-between;
+  color: var(--hw-secondary-black);
+  font-size: .72rem;
+  line-height: 1;
+}
 
 .xp-control__hint {
   margin-bottom: 0;

@@ -5,11 +5,16 @@ import { evaluateTaylorPolynomial, EXPONENTIAL_EXAMPLE, geometricSeriesBehavior,
 describe('exponential Taylor example', () => {
   const { center, coefficients, evaluate, initialProbe } = EXPONENTIAL_EXAMPLE
 
-  it('has coefficients 1/n! through order 12', () => {
-    expect(coefficients).toEqual([
+  it('has coefficients 1/n! through order 50', () => {
+    expect(coefficients).toHaveLength(51)
+    expect(coefficients.slice(0, 13)).toEqual([
       1, 1, 1 / 2, 1 / 6, 1 / 24, 1 / 120, 1 / 720, 1 / 5040,
       1 / 40320, 1 / 362880, 1 / 3628800, 1 / 39916800, 1 / 479001600,
     ])
+    const factorial50 = 30414093201713378043612608166064768844377641568960512000000000000n
+    expect(EXPONENTIAL_EXAMPLE.terms[50].denominator).toBe(factorial50)
+    expect(coefficients[50]).toBe(1 / Number(factorial50))
+    expect(taylorTermTex(EXPONENTIAL_EXAMPLE, 50)).toBe('\\frac{x^{50}}{50!}')
   })
 
   it.each([
@@ -50,11 +55,12 @@ describe('Taylor approximation error', () => {
   const shiftedExponential = TAYLOR_EXAMPLES.find(example => example.id === 'shifted-exponential')!
 
   it.each([
-    { example: EXPONENTIAL_EXAMPLE, x: 0.2, expected: 1.33460429250331e-19 },
-    { example: shiftedExponential, x: 0.75, expected: 6.39055385774376e-18 },
-  ])('retains the small exponential remainder at x = $x', ({ example, x, expected }) => {
-    const polynomial = evaluateTaylorPolynomial(x, example.center, example.coefficients, 12)
-    const error = taylorAbsoluteError(example, x, 12, example.evaluate(x), polynomial)
+    { example: EXPONENTIAL_EXAMPLE, x: 0.2, order: 12, expected: 1.33460429250331e-19 },
+    { example: shiftedExponential, x: 0.75, order: 12, expected: 6.39055385774376e-18 },
+    { example: EXPONENTIAL_EXAMPLE, x: 0.2, order: 50, expected: 1.45733096259760e-102 },
+  ])('retains the order-$order exponential remainder at x = $x', ({ example, x, order, expected }) => {
+    const polynomial = evaluateTaylorPolynomial(x, example.center, example.coefficients, order)
+    const error = taylorAbsoluteError(example, x, order, example.evaluate(x), polynomial)
     expect(error).toBeGreaterThan(0)
     expect((error ?? 0) / expected).toBeCloseTo(1, 12)
   })
@@ -76,6 +82,10 @@ describe('Taylor approximation error', () => {
 })
 
 describe('Taylor example presets', () => {
+  it.each(TAYLOR_EXAMPLES)('$label has the expected order limit', example => {
+    expect(example.coefficients).toHaveLength(example.terminates ? 3 : 51)
+  })
+
   it.each([
     ['shifted-exponential', [Math.E, Math.E, Math.E / 2, Math.E / 6]],
     ['sine', [0, 1, 0, -1 / 6]],
@@ -105,6 +115,22 @@ describe('Taylor example presets', () => {
     expect(taylorTermTex(shifted, 2)).toBe('\\frac{e\\left(x-1\\right)^{2}}{2}')
     expect(taylorTermTex(squareRoot, 2)).toBe('\\frac{x^{2}}{8}')
     expect(taylorTermTex(squareRoot, 4, false)).toBe('\\frac{5}{128}')
+  })
+
+  it.each([
+    ['binomial-square-root', -127388061294904284513652143n, '\\tfrac{1}{2}'],
+    ['binomial-reciprocal-root', 12611418068195524166851562157n, '-\\tfrac{1}{2}'],
+  ] as const)('keeps the order-50 %s coefficient exact', (id, numerator, exponentTex) => {
+    const example = TAYLOR_EXAMPLES.find(preset => preset.id === id)!
+    expect(example.terms[50]).toEqual({ numerator, denominator: 158456325028528675187087900672n })
+    expect(taylorTermTex(example, 50)).toBe(`\\left|\\binom{${exponentTex}}{50}\\right|x^{50}`)
+  })
+
+  it('preserves the expected geometric relative error at order 50 near the endpoint', () => {
+    const { center, coefficients, evaluate } = TAYLOR_EXAMPLES.find(preset => preset.id === 'geometric')!
+    const x = 0.9
+    const relativeError = (evaluate(x) - evaluateTaylorPolynomial(x, center, coefficients, 50)) / evaluate(x)
+    expect(relativeError).toBeCloseTo(x ** 51, 14)
   })
 
   it('draws the two geometric branches as separate subpaths', () => {

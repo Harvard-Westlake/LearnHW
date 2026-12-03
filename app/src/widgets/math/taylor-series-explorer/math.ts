@@ -1,6 +1,6 @@
 import { curvePath, samplePoints, type Plane, type PlaneConfig } from '../../../utils/plane'
 
-type Fraction = { numerator: number; denominator: number }
+type Fraction = { numerator: bigint; denominator: bigint }
 type PlotWindow = Pick<PlaneConfig, 'xMin' | 'xMax' | 'yMin' | 'yMax' | 'xStep' | 'yStep'>
 
 type ExampleConfig = {
@@ -13,6 +13,7 @@ type ExampleConfig = {
   view: PlotWindow
   terms: readonly Fraction[]
   factor?: { value: number; tex: string }
+  binomialTwiceExponent?: 1 | -1
   domain?: { contains: (x: number) => boolean; explanation: string }
   discontinuity?: number
   terminates?: boolean
@@ -20,34 +21,35 @@ type ExampleConfig = {
 
 type TaylorExample = ExampleConfig & { coefficients: readonly number[] }
 
-const maxOrder = 12
-const factorials = [1]
-for (let order = 1; order <= maxOrder; order += 1) factorials.push(order * factorials[order - 1])
+export const fullPolynomialOrder = 12
+const maxOrder = 50
+const factorials = [1n]
+for (let order = 1; order <= maxOrder; order += 1) factorials.push(BigInt(order) * factorials[order - 1])
 
-function fraction(numerator: number, denominator = 1): Fraction {
-  return { numerator, denominator }
+function fraction(numerator: number | bigint, denominator: number | bigint = 1): Fraction {
+  return { numerator: BigInt(numerator), denominator: BigInt(denominator) }
 }
 
-function binomialTerms(twiceExponent: 1 | -1): Fraction[] {
+function binomialTerms(twiceExponent: 1 | -1) {
   const terms = [fraction(1)]
   for (let order = 1; order <= maxOrder; order += 1) {
     const last = terms[order - 1]
     // c_n = c_(n−1) · (p − n + 1) / n. Reduce before computing the next term.
-    const numerator = last.numerator * (twiceExponent - 2 * (order - 1))
-    const denominator = last.denominator * 2 * order
-    let divisor = Math.abs(numerator)
+    const numerator = last.numerator * BigInt(twiceExponent - 2 * (order - 1))
+    const denominator = last.denominator * BigInt(2 * order)
+    let divisor = numerator < 0n ? -numerator : numerator
     let remainder = denominator
-    while (remainder !== 0) [divisor, remainder] = [remainder, divisor % remainder]
+    while (remainder !== 0n) [divisor, remainder] = [remainder, divisor % remainder]
     terms.push(fraction(numerator / divisor, denominator / divisor))
   }
-  return terms
+  return { terms, binomialTwiceExponent: twiceExponent }
 }
 
 function createExample(config: ExampleConfig): TaylorExample {
   return {
     ...config,
     coefficients: config.terms.map(({ numerator, denominator }) => (
-      (config.factor?.value ?? 1) * numerator / denominator
+      (config.factor?.value ?? 1) * Number(numerator) / Number(denominator)
     )),
   }
 }
@@ -103,13 +105,13 @@ export const TAYLOR_EXAMPLES = [
   createExample({
     id: 'binomial-square-root', label: 'Binomial · √(1 + x)', functionTex: '\\sqrt{1+x}',
     evaluate: x => Math.sqrt(1 + x), center: 0, initialProbe: 0.5,
-    view: { ...logarithmicView, yMin: -1 }, terms: binomialTerms(1),
+    view: { ...logarithmicView, yMin: -1 }, ...binomialTerms(1),
     domain: { contains: x => x >= -1, explanation: 'The square root requires 1 + x to be zero or positive.' },
   }),
   createExample({
     id: 'binomial-reciprocal-root', label: 'Binomial · 1/√(1 + x)', functionTex: '\\frac{1}{\\sqrt{1+x}}',
     evaluate: x => 1 / Math.sqrt(1 + x), center: 0, initialProbe: 0.5,
-    view: { ...logarithmicView, yMin: -1, yMax: 4 }, terms: binomialTerms(-1),
+    view: { ...logarithmicView, yMin: -1, yMax: 4 }, ...binomialTerms(-1),
     domain: { contains: positiveBase, explanation: 'The square root in the denominator requires 1 + x to be positive.' },
   }),
   createExample({
@@ -140,14 +142,20 @@ export function geometricSeriesBehavior(x: number) {
 
 export function taylorTermTex(example: TaylorExample, order: number, includePower = true): string {
   const { numerator, denominator } = example.terms[order]
-  if (numerator === 0) return '0'
+  if (numerator === 0n) return '0'
 
   const offset = example.center === 0 ? 'x' : `\\left(x-${example.center}\\right)`
   const power = includePower && order > 0 ? (order === 1 ? offset : `${offset}^{${order}}`) : ''
   const factors = `${example.factor?.tex ?? ''}${power}`
-  const absoluteNumerator = Math.abs(numerator)
-  const top = absoluteNumerator === 1 && factors ? factors : `${absoluteNumerator}${factors}`
-  return denominator === 1 ? top : `\\frac{${top}}{${denominator}}`
+  if (order > fullPolynomialOrder && example.binomialTwiceExponent !== undefined) {
+    const exponent = `${example.binomialTwiceExponent === -1 ? '-' : ''}\\tfrac{1}{2}`
+    return `\\left|\\binom{${exponent}}{${order}}\\right|${factors}`
+  }
+
+  const absoluteNumerator = numerator < 0n ? -numerator : numerator
+  const top = absoluteNumerator === 1n && factors ? factors : `${absoluteNumerator}${factors}`
+  const bottom = order > fullPolynomialOrder && denominator === factorials[order] ? `${order}!` : denominator
+  return denominator === 1n ? top : `\\frac{${top}}{${bottom}}`
 }
 
 /** Evaluate the partial sum through the given order using Horner's method in x − center. */

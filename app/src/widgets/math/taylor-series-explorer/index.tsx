@@ -4,7 +4,7 @@ import { Tex } from '../../../components/tex'
 import { clamp, roundTo } from '../../../utils/format'
 import { createPlane, curvePath, inPlane, panView, sameView, samplePoints, viewPlane, zoomView, type Point, type ZoomAxis } from '../../../utils/plane'
 import { TaylorCrashCourse, type TaylorExercise } from './crash-course'
-import { evaluateTaylorPolynomial, EXPONENTIAL_EXAMPLE, geometricSeriesBehavior, TAYLOR_EXAMPLES, taylorAbsoluteError, taylorFunctionPath, taylorTermTex } from './math'
+import { evaluateTaylorPolynomial, EXPONENTIAL_EXAMPLE, fullPolynomialOrder, geometricSeriesBehavior, TAYLOR_EXAMPLES, taylorAbsoluteError, taylorFunctionPath, taylorTermTex } from './math'
 
 const plotGeometry = { width: 760, height: 520, margin: { top: 18, right: 18, bottom: 36, left: 42 } }
 const zoomStep = 1.25
@@ -55,16 +55,18 @@ export default function TaylorSeriesExplorer() {
     [plane, center, coefficients, order],
   )
   const derivativeTex = order === 0 ? `f(${center})` : `f^{(${order})}(${center})`
-  const coefficientTex = `${terms[order].numerator < 0 ? '-' : ''}${taylorTermTex(example, order, false)}`
-  const termDescription = terms[order].numerator === 0
+  const coefficientTex = `${terms[order].numerator < 0n ? '-' : ''}${taylorTermTex(example, order, false)}`
+  const termDescription = terms[order].numerator === 0n
     ? (order === 0
       ? 'The function value at the center is zero, so the starting polynomial is zero.'
       : `The derivative of order ${order} at the center is zero. Adding zero leaves the polynomial and graph unchanged.`)
     : (termDescriptions[order] ?? `This term matches the derivative of order ${order} at the center.`)
   // Skip earlier zero terms while keeping the current step visible even when its coefficient is zero.
   const visiblePowers = terms.slice(0, order + 1).flatMap(({ numerator }, power) => (
-    numerator !== 0 || power === order ? [power] : []
+    numerator !== 0n || power === order ? [power] : []
   ))
+  const compactEquation = order > fullPolynomialOrder
+  const displayedPowers = compactEquation ? [...visiblePowers.slice(0, 3), order] : visiblePowers
   const probeX = probeInput === '' ? NaN : Number(probeInput)
   const hasProbe = Number.isFinite(probeX)
   const functionDefined = domain?.contains(probeX) ?? true
@@ -202,6 +204,10 @@ export default function TaylorSeriesExplorer() {
                   value={order}
                   onChange={event => commitOrder(event.currentTarget.valueAsNumber)}
                 />
+                <div className="taylor-order-range-labels" aria-hidden="true">
+                  <span>0</span>
+                  <span>{maxOrder}</span>
+                </div>
               </div>
               <div className="xp-controls-panel__actions">
                 <button
@@ -317,11 +323,12 @@ export default function TaylorSeriesExplorer() {
                 <h3 className="xp-info-section__title">Taylor polynomial</h3>
                 <div className="xp-equation-strip xp-equation-strip--wrap">
                   <Tex tex={`P_{${order}}(x) =`} />
-                  {visiblePowers.map((power, index) => {
-                    const sign = terms[power].numerator < 0 ? '-' : '+'
+                  {displayedPowers.map((power, index) => {
+                    const sign = terms[power].numerator < 0n ? '-' : '+'
                     const prefix = index === 0 ? (sign === '-' ? '-' : '') : `{}${sign}`
                     return (
                       <span key={power} className="xp-equation-strip__cell">
+                        {compactEquation && power === order && <Tex tex="{}+\cdots" />}
                         <Tex
                           tex={`${prefix}${taylorTermTex(example, power)}`}
                           className={power === order ? 'xp-term xp-term--a' : undefined}
