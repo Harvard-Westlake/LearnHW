@@ -3505,6 +3505,15 @@ code:not(pre code) {
   color: var(--hw-secondary-black);
   font-size: var(--step-0);
 }
+.taylor-definition {
+  max-width: 68rem;
+  margin: .85rem auto 0;
+}
+.taylor-definition .xp-equation-strip {
+  justify-content: center;
+  margin-bottom: .75rem;
+}
+.taylor-definition p:last-child { margin-bottom: 0; }
 
 .xp-layout {
   display: grid;
@@ -4085,14 +4094,15 @@ code:not(pre code) {
   overflow-wrap: anywhere;
 }
 .xp-info-row__value .katex { font-size: 1.08em; }
+.taylor-probe-calculation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 .3em;
+}
+.taylor-probe-calculation .tex { max-width: 100%; overflow-x: auto; }
 .xp-hero__lead .katex { font-size: 1em; }
 .xp-legend .katex { font-size: 1em; }
-
-.taylor-course { margin-top: 1.25rem; }
-.taylor-course .accordion__trigger { display: list-item; }
-.taylor-course .accordion__item[open] > .accordion__trigger { color: var(--hw-red); }
-.taylor-course__lesson { max-width: 76ch; }
-.taylor-course__lesson .tex--display { display: block; overflow-x: auto; }
 
 /* Short windows (laptops, 1080p with browser chrome): drop the slider hints;
    the same facts are in the Key Features / Transformations panels. */

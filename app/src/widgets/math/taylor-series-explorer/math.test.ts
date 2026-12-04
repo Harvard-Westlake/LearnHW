@@ -146,6 +146,24 @@ describe('Taylor example presets', () => {
 })
 
 describe('Taylor teaching edge cases', () => {
+  it.each([
+    ['exponential', '(-\\infty,\\infty)', [true, true, true, true]],
+    ['shifted-exponential', '(-\\infty,\\infty)', [true, true, true, true]],
+    ['sine', '(-\\infty,\\infty)', [true, true, true, true]],
+    ['cosine', '(-\\infty,\\infty)', [true, true, true, true]],
+    ['geometric', '(-1,1)', [false, false, false, false]],
+    ['logarithmic', '(-1,1]', [false, false, true, false]],
+    ['arctangent', '[-1,1]', [false, true, true, false]],
+    ['binomial-square-root', '[-1,1]', [false, true, true, false]],
+    ['binomial-reciprocal-root', '(-1,1]', [false, false, true, false]],
+    ['polynomial', '(-\\infty,\\infty)', [true, true, true, true]],
+  ] as const)('shows the convergence interval and classifies endpoints for %s', (id, tex, expected) => {
+    const { center, convergence } = TAYLOR_EXAMPLES.find(example => example.id === id)!
+    expect(convergence.tex).toBe(tex)
+    expect(convergence.contains(center)).toBe(true)
+    expect([-1.2, -1, 1, 1.2].map(convergence.contains)).toEqual(expected)
+  })
+
   it('leaves the cosine approximation unchanged when the order increases to one', () => {
     const { center, coefficients } = TAYLOR_EXAMPLES.find(example => example.id === 'cosine')!
     for (const x of [-1, 0, 1]) {

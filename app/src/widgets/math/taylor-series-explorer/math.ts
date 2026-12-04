@@ -2,6 +2,8 @@ import { curvePath, samplePoints, type Plane, type PlaneConfig } from '../../../
 
 type Fraction = { numerator: bigint; denominator: bigint }
 type PlotWindow = Pick<PlaneConfig, 'xMin' | 'xMax' | 'yMin' | 'yMax' | 'xStep' | 'yStep'>
+type ConvergenceInterval = { tex: string; contains: (x: number) => boolean }
+type TestPoint = { x: number; note?: string }
 
 type ExampleConfig = {
   id: string
@@ -12,6 +14,8 @@ type ExampleConfig = {
   initialProbe: number
   view: PlotWindow
   terms: readonly Fraction[]
+  convergence: ConvergenceInterval
+  testPoints?: readonly TestPoint[]
   factor?: { value: number; tex: string }
   binomialTwiceExponent?: 1 | -1
   domain?: { contains: (x: number) => boolean; explanation: string }
@@ -59,10 +63,15 @@ const exponentialView = { xMin: -3, xMax: 3, yMin: -2, yMax: 6 }
 const trigonometricView = { xMin: -4, xMax: 4, yMin: -2, yMax: 2 }
 const logarithmicView = { xMin: -2, xMax: 3, yMin: -3, yMax: 3 }
 const positiveBase = (x: number) => x > -1
+const allReal: ConvergenceInterval = { tex: '(-\\infty,\\infty)', contains: Number.isFinite }
+const openInterval: ConvergenceInterval = { tex: '(-1,1)', contains: x => -1 < x && x < 1 }
+const rightClosedInterval: ConvergenceInterval = { tex: '(-1,1]', contains: x => -1 < x && x <= 1 }
+const closedInterval: ConvergenceInterval = { tex: '[-1,1]', contains: x => -1 <= x && x <= 1 }
 
 export const EXPONENTIAL_EXAMPLE = createExample({
-  id: 'exponential', label: 'Exponential · eˣ at 0', functionTex: 'e^x',
+  id: 'exponential', label: 'Exponential · eˣ at 0 (Maclaurin)', functionTex: 'e^x',
   evaluate: Math.exp, center: 0, initialProbe: 1, view: exponentialView, terms: exponentialTerms,
+  convergence: allReal,
 })
 
 export const TAYLOR_EXAMPLES = [
@@ -72,16 +81,19 @@ export const TAYLOR_EXAMPLES = [
     evaluate: Math.exp, center: 1, initialProbe: 2,
     view: { xMin: -2, xMax: 4, yMin: -2, yMax: 10, yStep: 2 },
     terms: exponentialTerms, factor: { value: Math.E, tex: 'e' },
+    convergence: allReal,
   }),
   createExample({
     id: 'sine', label: 'Sine · sin(x)', functionTex: '\\sin x',
     evaluate: Math.sin, center: 0, initialProbe: 1, view: trigonometricView,
     terms: factorials.map((factorial, order) => fraction([0, 1, 0, -1][order % 4], factorial)),
+    convergence: allReal,
   }),
   createExample({
     id: 'cosine', label: 'Cosine · cos(x)', functionTex: '\\cos x',
     evaluate: Math.cos, center: 0, initialProbe: 1, view: trigonometricView,
     terms: factorials.map((factorial, order) => fraction([1, 0, -1, 0][order % 4], factorial)),
+    convergence: allReal,
   }),
   createExample({
     id: 'geometric', label: 'Geometric · 1/(1 − x)', functionTex: '\\frac{1}{1-x}',
@@ -89,36 +101,63 @@ export const TAYLOR_EXAMPLES = [
     view: { xMin: -2, xMax: 2, yMin: -6, yMax: 6, yStep: 2 },
     terms: factorials.map(() => fraction(1)), discontinuity: 1,
     domain: { contains: x => x !== 1, explanation: 'At x = 1, the denominator 1 − x is zero.' },
+    convergence: openInterval,
+    testPoints: [{ x: 0.5 }, { x: -1 }, { x: 1.2 }],
   }),
   createExample({
     id: 'logarithmic', label: 'Logarithmic · ln(1 + x)', functionTex: '\\ln(1+x)',
     evaluate: Math.log1p, center: 0, initialProbe: 0.5, view: logarithmicView,
     terms: factorials.map((_, order) => order === 0 ? fraction(0) : fraction(order % 2 ? 1 : -1, order)),
     domain: { contains: positiveBase, explanation: 'The logarithm requires 1 + x to be positive.' },
+    convergence: rightClosedInterval,
+    testPoints: [
+      { x: -1, note: 'At x = −1, the terms form the negative harmonic series, which diverges.' },
+      { x: 1, note: 'At x = 1, the alternating harmonic series converges to ln(2).' },
+      { x: 1.2 },
+    ],
   }),
   createExample({
     id: 'arctangent', label: 'Arctangent · arctan(x)', functionTex: '\\arctan x',
     evaluate: Math.atan, center: 0, initialProbe: 0.75,
     view: { ...exponentialView, yMax: 2 },
     terms: factorials.map((_, order) => fraction([0, 1, 0, -1][order % 4], order || 1)),
+    convergence: closedInterval,
+    testPoints: [
+      { x: -1, note: 'At x = −1, the nonzero terms alternate and shrink to zero. The series converges to −π/4.' },
+      { x: 1, note: 'At x = 1, the nonzero terms alternate and shrink to zero. The series converges to π/4.' },
+      { x: 1.2 },
+    ],
   }),
   createExample({
     id: 'binomial-square-root', label: 'Binomial · √(1 + x)', functionTex: '\\sqrt{1+x}',
     evaluate: x => Math.sqrt(1 + x), center: 0, initialProbe: 0.5,
     view: { ...logarithmicView, yMin: -1 }, ...binomialTerms(1),
     domain: { contains: x => x >= -1, explanation: 'The square root requires 1 + x to be zero or positive.' },
+    convergence: closedInterval,
+    testPoints: [
+      { x: -1, note: 'The series converges to 0 at the left endpoint.' },
+      { x: 1, note: 'The series converges to √2 at the right endpoint.' },
+      { x: 1.2 },
+    ],
   }),
   createExample({
     id: 'binomial-reciprocal-root', label: 'Binomial · 1/√(1 + x)', functionTex: '\\frac{1}{\\sqrt{1+x}}',
     evaluate: x => 1 / Math.sqrt(1 + x), center: 0, initialProbe: 0.5,
     view: { ...logarithmicView, yMin: -1, yMax: 4 }, ...binomialTerms(-1),
     domain: { contains: positiveBase, explanation: 'The square root in the denominator requires 1 + x to be positive.' },
+    convergence: rightClosedInterval,
+    testPoints: [
+      { x: -1, note: 'At x = −1, the series diverges and its partial sums grow without bound.' },
+      { x: 1, note: 'At x = 1, the terms alternate and shrink to zero. The series converges to 1/√2.' },
+      { x: 1.2 },
+    ],
   }),
   createExample({
     id: 'polynomial', label: 'Polynomial · 1 + x + x²', functionTex: '1+x+x^2',
     evaluate: x => 1 + x * (1 + x), center: 0, initialProbe: 1,
     view: { ...exponentialView, yMin: -1, yMax: 8 }, terms: [fraction(1), fraction(1), fraction(1)],
     terminates: true,
+    convergence: allReal,
   }),
 ] as const
 

@@ -1,9 +1,8 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { CoordinatePlane, Legend, PlotFrame } from '../../../components/explorer'
 import { Tex } from '../../../components/tex'
 import { clamp, roundTo } from '../../../utils/format'
 import { createPlane, curvePath, inPlane, panView, sameView, samplePoints, viewPlane, zoomView, type Point, type ZoomAxis } from '../../../utils/plane'
-import { TaylorCrashCourse, type TaylorExercise } from './crash-course'
 import { evaluateTaylorPolynomial, EXPONENTIAL_EXAMPLE, fullPolynomialOrder, geometricSeriesBehavior, TAYLOR_EXAMPLES, taylorAbsoluteError, taylorFunctionPath, taylorTermTex } from './math'
 
 const plotGeometry = { width: 760, height: 520, margin: { top: 18, right: 18, bottom: 36, left: 42 } }
@@ -17,7 +16,7 @@ const termDescriptions = [
 
 const geometricNotes = {
   center: 'The constant term is already exact at the center because every higher power is zero.',
-  converges: 'At this x, each new term shrinks the absolute error. Try x = 1.2 to see the opposite behavior.',
+  converges: 'At this x, each new term shrinks the absolute error.',
   diverges: 'The function has a value here. The series diverges because the powers of x grow in magnitude, increasing the absolute error at each step.',
   'left-endpoint': 'At x = −1, the partial sums alternate between 1 and 0. The function value and the absolute error are both ½.',
   'right-endpoint': 'At x = 1, every term is 1, so the partial sums grow without bound.',
@@ -33,22 +32,36 @@ function formatProbeValue(value: number, scientificThreshold = 1e-5) {
   return probeNumberFormat.format(value)
 }
 
+function probeEvaluation(expression: string, value: number) {
+  const reading = formatProbeValue(value)
+  if (!Number.isFinite(value)) return reading
+
+  const relation = Number(reading.replaceAll(',', '')) === value ? '=' : '\\approx'
+  return (
+    <span className="taylor-probe-calculation">
+      <Tex tex={`${expression} ${relation}`} />
+      <span>{reading}</span>
+    </span>
+  )
+}
+
 export default function TaylorSeriesExplorer() {
-  const [{ example, order, probeInput, view }, setState] = useState({
+  const [{ example, order, probeInput, view, defaultView }, setState] = useState({
     example: EXPONENTIAL_EXAMPLE,
     order: 0,
     probeInput: String(EXPONENTIAL_EXAMPLE.initialProbe),
     view: EXPONENTIAL_EXAMPLE.view,
+    defaultView: EXPONENTIAL_EXAMPLE.view,
   })
   const [orderDraft, setOrderDraft] = useState<string | null>(null)
-  const exampleSelect = useRef<HTMLSelectElement>(null)
-  const { center, coefficients, domain, terms } = example
+  const { center, coefficients, convergence, domain, terms, testPoints } = example
   const maxOrder = coefficients.length - 1
-  const viewMoved = !sameView(view, example.view)
+  const canCompareCenters = example.evaluate === Math.exp
+  const viewMoved = !sameView(view, defaultView)
   const { plane, functionPath } = useMemo(() => {
-    const plane = viewMoved ? viewPlane(plotGeometry, view) : createPlane({ ...plotGeometry, ...example.view })
+    const plane = viewMoved ? viewPlane(plotGeometry, view) : createPlane({ ...plotGeometry, ...defaultView })
     return { plane, functionPath: taylorFunctionPath(example, plane) }
-  }, [example, view, viewMoved])
+  }, [defaultView, example, view, viewMoved])
   const centerX = plane.mapX(center)
   const polynomialPath = useMemo(
     () => curvePath(samplePoints(plane, x => evaluateTaylorPolynomial(x, center, coefficients, order)), plane),
@@ -69,8 +82,14 @@ export default function TaylorSeriesExplorer() {
   const displayedPowers = compactEquation ? [...visiblePowers.slice(0, 3), order] : visiblePowers
   const probeX = probeInput === '' ? NaN : Number(probeInput)
   const hasProbe = Number.isFinite(probeX)
+  const probeArgument = String(probeX).replace(/e\+?(-?\d+)$/, '\\times 10^{$1}')
   const functionDefined = domain?.contains(probeX) ?? true
-  const geometricNote = hasProbe && example.id === 'geometric' ? geometricNotes[geometricSeriesBehavior(probeX)] : null
+  const testPointNote = example.id === 'geometric'
+    ? geometricNotes[geometricSeriesBehavior(probeX)]
+    : testPoints?.find(({ x }) => x === probeX)?.note
+  const convergenceNote = testPointNote ?? (convergence.contains(probeX)
+    ? 'The series converges at this test point.'
+    : 'The series diverges at this test point.')
   const functionValue = functionDefined ? example.evaluate(probeX) : NaN
   const polynomialValue = evaluateTaylorPolynomial(probeX, center, coefficients, order)
   const absoluteError = taylorAbsoluteError(example, probeX, order, functionValue, polynomialValue)
@@ -78,13 +97,16 @@ export default function TaylorSeriesExplorer() {
     ? 'Below numerical precision'
     : formatProbeValue(absoluteError, scientificErrorThreshold)
   const probeReadings = [
-    { label: 'Function', value: functionDefined ? formatProbeValue(functionValue) : 'Undefined' },
-    { label: 'Polynomial', value: formatProbeValue(polynomialValue) },
+    { label: 'Function', value: functionDefined ? probeEvaluation(`f(${probeArgument})`, functionValue) : 'Undefined' },
+    { label: 'Polynomial', value: probeEvaluation(`P_{${order}}(${probeArgument})`, polynomialValue) },
     { label: 'Absolute error', value: functionDefined ? errorValue : 'Undefined' },
   ]
   const showProbe = probeX >= plane.xMin && probeX <= plane.xMax
   const probePlotX = plane.mapX(probeX)
   const probeHandleY = clamp(plane.mapY(0), plane.margin.top + 10, plane.margin.top + plane.plotHeight - 10)
+  const probeFunctionY = plane.mapY(clamp(functionValue, plane.yMin, plane.yMax))
+  const probePolynomialY = plane.mapY(clamp(polynomialValue, plane.yMin, plane.yMax))
+  const probeAlignmentY = Number.isFinite(probeFunctionY) ? probeFunctionY : probePolynomialY
   const probeDecimals = Math.max(2, 2 - Math.floor(Math.log10(plane.xStep ?? 1)))
 
   const panPlot = useCallback((dx: number, dy: number) => {
@@ -102,21 +124,22 @@ export default function TaylorSeriesExplorer() {
     })
   }, [])
 
-  function selectExample(id: string, initialOrder = 0, probeX?: number) {
+  function selectExample(id: string) {
     const selected = TAYLOR_EXAMPLES.find(preset => preset.id === id)
     if (!selected) return
     setOrderDraft(null)
-    setState({
-      example: selected,
-      order: clamp(initialOrder, 0, selected.coefficients.length - 1),
-      probeInput: String(probeX ?? selected.initialProbe),
-      view: selected.view,
+    setState(current => {
+      if (current.example.evaluate === Math.exp && selected.evaluate === Math.exp) {
+        return { ...current, example: selected }
+      }
+      return {
+        example: selected,
+        order: 0,
+        probeInput: String(selected.initialProbe),
+        view: selected.view,
+        defaultView: selected.view,
+      }
     })
-  }
-
-  function tryLesson({ exampleId, order, probeX }: TaylorExercise) {
-    selectExample(exampleId, order, probeX)
-    requestAnimationFrame(() => exampleSelect.current?.focus())
   }
 
   function setOrder(value: number) {
@@ -144,9 +167,6 @@ export default function TaylorSeriesExplorer() {
           <div className="xp-hero__row">
             <div className="xp-hero__copy">
               <h1 className="h2 xp-hero__title">Taylor Series Explorer</h1>
-              <p className="lead xp-hero__lead">
-                See how adding terms changes the fit of a Taylor polynomial near its center.
-              </p>
             </div>
           </div>
         </section>
@@ -160,12 +180,15 @@ export default function TaylorSeriesExplorer() {
                 <select
                   className="select"
                   id="taylor-example"
-                  ref={exampleSelect}
                   value={example.id}
                   onChange={event => selectExample(event.target.value)}
+                  aria-describedby={canCompareCenters ? 'taylor-center-hint' : undefined}
                 >
                   {TAYLOR_EXAMPLES.map(preset => <option key={preset.id} value={preset.id}>{preset.label}</option>)}
                 </select>
+                {canCompareCenters && (
+                  <span className="helper-text" id="taylor-center-hint">Switch between the two exponential examples to compare centers at the same order and test point.</span>
+                )}
               </div>
               <div>
                 <div className="xp-param__head">
@@ -228,7 +251,7 @@ export default function TaylorSeriesExplorer() {
                 </button>
               </div>
               <div>
-                <label className="label" htmlFor="taylor-probe-x">Probe x</label>
+                <label className="label" htmlFor="taylor-probe-x">Test point (x)</label>
                 <input
                   className="input"
                   id="taylor-probe-x"
@@ -239,7 +262,16 @@ export default function TaylorSeriesExplorer() {
                   onChange={event => setProbeInput(event.target.value)}
                   aria-describedby="taylor-probe-hint"
                 />
-                <span className="helper-text" id="taylor-probe-hint">Click the graph or drag the blue handle to move the probe.</span>
+                <span className="helper-text" id="taylor-probe-hint">Click the graph or drag the blue handle to move the test point.</span>
+                {testPoints && (
+                  <div className="xp-controls-panel__actions" role="group" aria-label="Suggested test points">
+                    {testPoints.map(({ x }) => (
+                      <button className="btn btn--outline btn--sm" type="button" key={x} onClick={() => setProbeInput(String(x))}>
+                        x = {String(x).replace('-', '−')}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             </section>
           </aside>
@@ -251,7 +283,7 @@ export default function TaylorSeriesExplorer() {
                 plane={plane}
                 id="taylor-graph"
                 title={`${example.label} and its Taylor polynomial`}
-                desc={`The dashed function curve and the solid Taylor polynomial through order ${order} meet at the expansion center, x equals ${center}. Drag to pan, scroll or use the buttons to zoom, and drag the probe handle to change its x value.`}
+                desc={`The dashed function curve and the solid Taylor polynomial through order ${order} meet at the expansion center, x equals ${center}. Drag to pan, scroll or use the buttons to zoom, and drag the blue handle to move the test point.`}
                 onPlotSelect={({ x }) => setProbeInput(String(clamp(roundTo(x, probeDecimals), plane.xMin, plane.xMax)))}
                 onPan={panPlot}
                 onZoom={zoomPlot}
@@ -268,12 +300,24 @@ export default function TaylorSeriesExplorer() {
                 <path d={polynomialPath} className="xp-graph__curve xp-graph__curve--transformed" />
                 {showProbe && (
                   <g aria-hidden="true" data-plot-select-handle="" className="xp-graph__probe">
-                    {functionDefined && (
+                    {Number.isFinite(probeAlignmentY) && (
                       <line
                         x1={probePlotX}
                         x2={probePlotX}
-                        y1={plane.mapY(clamp(functionValue, plane.yMin, plane.yMax))}
-                        y2={plane.mapY(clamp(polynomialValue, plane.yMin, plane.yMax))}
+                        y1={probeHandleY}
+                        y2={probeAlignmentY}
+                        stroke="var(--hw-secondary-blue)"
+                        strokeWidth={2}
+                        strokeDasharray="5 5"
+                        pointerEvents="none"
+                      />
+                    )}
+                    {Number.isFinite(probeFunctionY) && Number.isFinite(probePolynomialY) && (
+                      <line
+                        x1={probePlotX}
+                        x2={probePlotX}
+                        y1={probeFunctionY}
+                        y2={probePolynomialY}
                         className="xp-graph__probe-gap"
                       />
                     )}
@@ -307,7 +351,7 @@ export default function TaylorSeriesExplorer() {
                     type="button"
                     className="btn btn--outline btn--sm xp-view-controls__reset"
                     disabled={!viewMoved}
-                    onClick={() => setState(current => ({ ...current, view: current.example.view }))}
+                    onClick={() => setState(current => ({ ...current, view: current.defaultView }))}
                   >
                     Reset view
                   </button>
@@ -344,31 +388,57 @@ export default function TaylorSeriesExplorer() {
                 <p className="xp-insights__note">{termDescription}</p>
               </section>
               <section className="xp-info-section">
-                <h3 className="xp-info-section__title">Probe readings</h3>
+                <h3 className="xp-info-section__title">At the test point</h3>
+                <div className="xp-equation-strip" role="math" aria-label={`Function formula for ${example.label}`}>
+                  <Tex tex={`f(x) = ${example.functionTex}`} />
+                </div>
                 <div aria-live="polite" aria-atomic="true">
+                  {hasProbe && <span className="sr-only">At x = {probeX}.</span>}
                   {probeReadings.map(({ label, value }) => (
                     <div className="xp-info-row" key={label}>
                       <span className="xp-info-row__label">{label}</span>
                       <span className="xp-info-row__value">{hasProbe ? value : '—'}</span>
                     </div>
                   ))}
+                  <div className="xp-info-row">
+                    <span className="xp-info-row__label">Convergence interval</span>
+                    <span className="xp-info-row__value"><Tex tex={convergence.tex} /></span>
+                  </div>
                   {hasProbe && domain && !functionDefined && (
                     <p className="xp-insights__note">
                       {domain.explanation} The polynomial still has a value here, and absolute error needs both values.
                     </p>
                   )}
-                  {geometricNote && (
-                    <p className="xp-insights__note">
-                      The geometric series converges for <Tex tex="-1 < x < 1" />. {geometricNote}
-                    </p>
-                  )}
+                  {hasProbe && <p className="xp-insights__note">{convergenceNote}</p>}
                 </div>
               </section>
             </section>
           </aside>
         </div>
 
-        <TaylorCrashCourse onTry={tryLesson} />
+        <section className="panel taylor-definition" aria-labelledby="taylor-definition-heading">
+          <h2 className="h5" id="taylor-definition-heading">What is a Taylor series?</h2>
+          <p>
+            A Taylor series uses a function’s value and derivatives at one point, called the <strong>center</strong>,
+            to build an infinite sum. If the center is <Tex tex="a" />, the terms use powers of <Tex tex="x-a" />.
+          </p>
+          <div
+            className="xp-equation-strip xp-equation-strip--wrap"
+            role="math"
+            aria-label="f of a, plus f prime of a times x minus a, plus f double prime of a over two factorial times the square of x minus a, plus higher-order terms"
+          >
+            <Tex tex="f(a)" />
+            <Tex tex="{}+f'(a)(x-a)" />
+            <Tex tex="{}+\frac{f''(a)}{2!}(x-a)^2" />
+            <Tex tex="{}+\cdots" />
+          </div>
+          <p>At the center, the constant term matches the function’s value, the linear term matches its slope, and the quadratic term matches its second derivative.</p>
+          <p>
+            Stopping at a chosen order gives a <strong>Taylor polynomial</strong>. This lets you estimate the
+            function’s value near the center with simpler calculations. Some calculators use this approach to
+            compute values such as <Tex tex="\sin x" />.
+          </p>
+        </section>
       </div>
     </main>
   )
