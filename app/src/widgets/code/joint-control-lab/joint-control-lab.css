@@ -1,0 +1,331 @@
+.joint-lab__controls,
+.joint-lab__sliders {
+  display: grid;
+  gap: .65rem;
+}
+
+.joint-lab__controls.panel {
+  --joint-lab-controls-inset: .75rem;
+  padding-inline: var(--joint-lab-controls-inset);
+}
+
+.joint-lab__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+.joint-lab__target-controls.panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem .75rem;
+  border-bottom: 1px solid var(--hw-border);
+}
+
+.joint-lab__position-form,
+.joint-lab__angle-entry {
+  display: flex;
+}
+
+.joint-lab__angle-entry {
+  align-items: center;
+  padding-right: .55rem;
+  border: 1px solid var(--hw-red);
+  border-left: 0;
+}
+
+.joint-lab__angle-entry:focus-within {
+  box-shadow: var(--hw-focus-ring);
+}
+
+.joint-lab__angle-entry .input {
+  width: 2.8rem;
+  min-height: 0;
+  padding: .25rem .1rem .25rem .55rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  appearance: textfield;
+}
+
+.joint-lab__angle-entry .input::-webkit-inner-spin-button {
+  appearance: none;
+}
+
+.joint-lab__slider-label {
+  display: flex;
+  justify-content: space-between;
+  gap: .5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.joint-lab__slider .range {
+  display: block;
+  margin: .55rem 0;
+}
+
+.joint-lab__slider--pid-start {
+  position: relative;
+  margin-top: .55rem;
+  padding-top: 1.2rem;
+}
+
+.joint-lab__slider--pid-start::before {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0 calc(-1 * var(--joint-lab-controls-inset));
+  border-top: 1px solid var(--hw-border);
+  content: '';
+}
+
+.joint-lab__stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(6rem, 28%, 11rem);
+  align-items: center;
+  gap: .75rem;
+}
+
+.joint-lab__result {
+  min-height: 1.5em;
+  margin: 0;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.joint-lab__arm {
+  display: block;
+  width: 100%;
+  max-height: 15rem;
+  fill: var(--hw-secondary-black);
+  font-size: .75rem;
+}
+
+.joint-lab__guide {
+  fill: none;
+  stroke: var(--hw-border);
+}
+
+.joint-lab__link {
+  stroke: var(--hw-brand-black);
+  stroke-width: 10;
+  stroke-linecap: round;
+}
+
+.joint-lab__pivot {
+  fill: var(--hw-secondary-black);
+}
+
+.joint-lab__target {
+  fill: none;
+  stroke: var(--hw-brand-red);
+  stroke-width: 2;
+}
+
+.joint-lab__target line {
+  stroke-dasharray: 4 4;
+}
+
+.joint-lab__target[data-pulsing="true"] {
+  animation: joint-target-pulse .6s ease-out both;
+}
+
+.joint-lab__result-time[data-pulsing="true"] {
+  animation: joint-result-pulse .6s ease-out both;
+}
+
+.joint-lab__target[data-paused="true"],
+.joint-lab__result-time[data-paused="true"] {
+  animation-play-state: paused;
+}
+
+@keyframes joint-target-pulse {
+  0%, 70% { stroke-width: 5; opacity: 1; }
+  35% { opacity: .35; }
+  100% { stroke-width: 2; opacity: 1; }
+}
+
+@keyframes joint-result-pulse {
+  0%, 30% { color: var(--hw-red); }
+  100% { color: inherit; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .joint-lab__target[data-pulsing="true"] {
+    animation: none;
+    stroke-width: 4;
+  }
+
+  .joint-lab__result-time[data-pulsing="true"] {
+    animation: none;
+    color: var(--hw-red);
+  }
+}
+
+.joint-lab__arm-legend {
+  display: flex;
+  justify-content: center;
+  gap: 1rem;
+  font-size: .875rem;
+}
+
+.joint-lab__arm-legend span::before {
+  display: inline-block;
+  width: 1rem;
+  margin-right: .35rem;
+  border-top: 2px solid;
+  vertical-align: middle;
+  content: '';
+}
+
+.joint-lab__arm-legend span + span::before {
+  border-top: 2px dashed var(--hw-brand-red);
+}
+
+.joint-lab__stage .joint-lab__metrics {
+  grid-template-columns: minmax(0, 1fr);
+  font-variant-numeric: tabular-nums;
+}
+
+.joint-lab .helper-text {
+  color: var(--hw-secondary-black);
+}
+
+.joint-lab__shell.widget-shell {
+  --joint-lab-column-gap: 1rem;
+  column-gap: var(--joint-lab-column-gap);
+  margin-top: 0;
+}
+
+.joint-lab__shell > .widget-shell__controls,
+.joint-lab__shell > .widget-shell__main {
+  padding-top: .75rem;
+}
+
+.joint-lab__shell > .widget-shell__controls {
+  align-self: stretch;
+  border-right: 1px solid var(--hw-border);
+}
+
+.joint-lab__shell .widget-shell__main,
+.joint-lab__plot-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .75rem;
+}
+
+.joint-lab__plot,
+.joint-lab__explanation {
+  position: relative;
+}
+
+.joint-lab__plot::before,
+.joint-lab__explanation::before {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: calc(-1 * var(--joint-lab-column-gap)) 0;
+  border-top: 1px solid var(--hw-border);
+  content: '';
+}
+
+.joint-lab__plot h2 {
+  margin: 0 0 .35rem;
+}
+
+.joint-lab__plot > svg {
+  display: block;
+  width: 100%;
+  fill: var(--hw-secondary-black);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.joint-lab__gridline {
+  stroke: var(--hw-border);
+}
+
+.joint-lab__event-line {
+  stroke: var(--hw-secondary-black-50);
+  stroke-dasharray: 3 3;
+}
+
+.joint-lab__trace {
+  fill: none;
+  stroke: var(--hw-brand-black);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.joint-lab__trace--externalTorque {
+  stroke: var(--hw-brand-red);
+}
+
+.joint-lab__trace--p,
+.joint-lab__trace--velocity {
+  stroke: var(--hw-secondary-blue);
+}
+
+.joint-lab__trace--i {
+  stroke: var(--hw-secondary-orange);
+}
+
+.joint-lab__trace--d {
+  stroke: var(--hw-secondary-black);
+}
+
+.joint-lab__plot-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .3rem 1rem;
+  margin: .35rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: .875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.joint-lab__plot-legend li {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+}
+
+.joint-lab__explanation {
+  padding: .65rem .75rem;
+  font-size: 1rem;
+}
+
+.joint-lab__explanation summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.joint-lab__explanation dt {
+  font-weight: 700;
+}
+
+.joint-lab__explanation dd {
+  margin: 0 0 .5rem;
+}
+
+@media (max-width: 720px) {
+  body:has(.joint-lab) .hw-topnav__inner > .hw-nav {
+    grid-column: 1 / -1;
+    flex-wrap: wrap;
+  }
+
+  .joint-lab__shell.widget-shell--two-col {
+    --joint-lab-column-gap: 0px;
+    grid-template-areas: "main" "controls";
+  }
+
+  .joint-lab__shell > .widget-shell__controls {
+    border-right: 0;
+  }
+
+  .joint-lab__slider--pid-start::before {
+    inset-inline-end: 0;
+  }
+}

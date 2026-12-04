@@ -49,6 +49,9 @@ export default function Home() {
         <div className="widgets-grid">
           {SUBJECTS.map(s => <SubjectCard key={s.key} subject={s} />)}
         </div>
+        <p style={{ marginTop: '1rem' }}>
+          <Link className="btn btn--outline" to="/code/joint-control-lab">Robot Joint Control Lab</Link>
+        </p>
       </div>
     </main>
   )
