@@ -1,7 +1,8 @@
-import { curvePath, samplePoints, type Plane, type PlaneConfig } from '../../../utils/plane'
+import { createPlane, curvePath, niceStep, samplePoints, type Plane, type View } from '../../../utils/plane'
 
-type Fraction = { numerator: number; denominator: number }
-type PlotWindow = Pick<PlaneConfig, 'xMin' | 'xMax' | 'yMin' | 'yMax' | 'xStep' | 'yStep'>
+type Fraction = { numerator: bigint; denominator: bigint }
+type ConvergenceInterval = { tex: string; contains: (x: number) => boolean }
+type TestPoint = { x: number; note?: string }
 
 type ExampleConfig = {
   id: string
@@ -10,44 +11,59 @@ type ExampleConfig = {
   evaluate: (x: number) => number
   center: number
   initialProbe: number
-  view: PlotWindow
+  view: View
   terms: readonly Fraction[]
+  convergence: ConvergenceInterval
+  testPoints?: readonly TestPoint[]
   factor?: { value: number; tex: string }
-  domain?: { contains: (x: number) => boolean; explanation: string }
+  binomialTwiceExponent?: 1 | -1
+  domain?: { contains: (x: number) => boolean; explanation: string; lowerBound?: number }
   discontinuity?: number
   terminates?: boolean
 }
 
 type TaylorExample = ExampleConfig & { coefficients: readonly number[] }
 
-const maxOrder = 12
-const factorials = [1]
-for (let order = 1; order <= maxOrder; order += 1) factorials.push(order * factorials[order - 1])
+const plotGeometry = { width: 760, height: 520, margin: { top: 18, right: 18, bottom: 36, left: 42 } }
+const { width, height, margin } = plotGeometry
+const plotAspectRatio = (width - margin.left - margin.right) / (height - margin.top - margin.bottom)
 
-function fraction(numerator: number, denominator = 1): Fraction {
-  return { numerator, denominator }
+export const fullPolynomialOrder = 12
+const maxOrder = 50
+const factorials = [1n]
+for (let order = 1; order <= maxOrder; order += 1) factorials.push(BigInt(order) * factorials[order - 1])
+
+function fraction(numerator: number | bigint, denominator: number | bigint = 1): Fraction {
+  return { numerator: BigInt(numerator), denominator: BigInt(denominator) }
 }
 
-function binomialTerms(twiceExponent: 1 | -1): Fraction[] {
+function binomialTerms(twiceExponent: 1 | -1) {
   const terms = [fraction(1)]
   for (let order = 1; order <= maxOrder; order += 1) {
     const last = terms[order - 1]
     // c_n = c_(n−1) · (p − n + 1) / n. Reduce before computing the next term.
-    const numerator = last.numerator * (twiceExponent - 2 * (order - 1))
-    const denominator = last.denominator * 2 * order
-    let divisor = Math.abs(numerator)
+    const numerator = last.numerator * BigInt(twiceExponent - 2 * (order - 1))
+    const denominator = last.denominator * BigInt(2 * order)
+    let divisor = numerator < 0n ? -numerator : numerator
     let remainder = denominator
-    while (remainder !== 0) [divisor, remainder] = [remainder, divisor % remainder]
+    while (remainder !== 0n) [divisor, remainder] = [remainder, divisor % remainder]
     terms.push(fraction(numerator / divisor, denominator / divisor))
   }
-  return terms
+  return { terms, binomialTwiceExponent: twiceExponent }
 }
 
 function createExample(config: ExampleConfig): TaylorExample {
+  const { xMin, xMax, yMin, yMax } = config.view
+  const xSpan = xMax - xMin
+  const ySpan = yMax - yMin
+  // Expand the shorter axis to keep the full preset window at equal unit scales.
+  const xPadding = Math.max(0, (ySpan * plotAspectRatio - xSpan) / 2)
+  const yPadding = Math.max(0, (xSpan / plotAspectRatio - ySpan) / 2)
   return {
     ...config,
+    view: { xMin: xMin - xPadding, xMax: xMax + xPadding, yMin: yMin - yPadding, yMax: yMax + yPadding },
     coefficients: config.terms.map(({ numerator, denominator }) => (
-      (config.factor?.value ?? 1) * numerator / denominator
+      (config.factor?.value ?? 1) * Number(numerator) / Number(denominator)
     )),
   }
 }
@@ -57,10 +73,15 @@ const exponentialView = { xMin: -3, xMax: 3, yMin: -2, yMax: 6 }
 const trigonometricView = { xMin: -4, xMax: 4, yMin: -2, yMax: 2 }
 const logarithmicView = { xMin: -2, xMax: 3, yMin: -3, yMax: 3 }
 const positiveBase = (x: number) => x > -1
+const allReal: ConvergenceInterval = { tex: '(-\\infty,\\infty)', contains: Number.isFinite }
+const openInterval: ConvergenceInterval = { tex: '(-1,1)', contains: x => -1 < x && x < 1 }
+const rightClosedInterval: ConvergenceInterval = { tex: '(-1,1]', contains: x => -1 < x && x <= 1 }
+const closedInterval: ConvergenceInterval = { tex: '[-1,1]', contains: x => -1 <= x && x <= 1 }
 
 export const EXPONENTIAL_EXAMPLE = createExample({
-  id: 'exponential', label: 'Exponential · eˣ at 0', functionTex: 'e^x',
+  id: 'exponential', label: 'Exponential · eˣ at 0 (Maclaurin)', functionTex: 'e^x',
   evaluate: Math.exp, center: 0, initialProbe: 1, view: exponentialView, terms: exponentialTerms,
+  convergence: allReal,
 })
 
 export const TAYLOR_EXAMPLES = [
@@ -68,61 +89,101 @@ export const TAYLOR_EXAMPLES = [
   createExample({
     id: 'shifted-exponential', label: 'Exponential · eˣ at 1', functionTex: 'e^x',
     evaluate: Math.exp, center: 1, initialProbe: 2,
-    view: { xMin: -2, xMax: 4, yMin: -2, yMax: 10, yStep: 2 },
+    view: { xMin: -2, xMax: 4, yMin: -2, yMax: 10 },
     terms: exponentialTerms, factor: { value: Math.E, tex: 'e' },
+    convergence: allReal,
   }),
   createExample({
     id: 'sine', label: 'Sine · sin(x)', functionTex: '\\sin x',
     evaluate: Math.sin, center: 0, initialProbe: 1, view: trigonometricView,
     terms: factorials.map((factorial, order) => fraction([0, 1, 0, -1][order % 4], factorial)),
+    convergence: allReal,
   }),
   createExample({
     id: 'cosine', label: 'Cosine · cos(x)', functionTex: '\\cos x',
     evaluate: Math.cos, center: 0, initialProbe: 1, view: trigonometricView,
     terms: factorials.map((factorial, order) => fraction([1, 0, -1, 0][order % 4], factorial)),
+    convergence: allReal,
   }),
   createExample({
     id: 'geometric', label: 'Geometric · 1/(1 − x)', functionTex: '\\frac{1}{1-x}',
     evaluate: x => 1 / (1 - x), center: 0, initialProbe: 0.5,
-    view: { xMin: -2, xMax: 2, yMin: -6, yMax: 6, yStep: 2 },
+    view: { xMin: -2, xMax: 2, yMin: -6, yMax: 6 },
     terms: factorials.map(() => fraction(1)), discontinuity: 1,
     domain: { contains: x => x !== 1, explanation: 'At x = 1, the denominator 1 − x is zero.' },
+    convergence: openInterval,
+    testPoints: [{ x: 0.5 }, { x: -1 }, { x: 1.2 }],
   }),
   createExample({
     id: 'logarithmic', label: 'Logarithmic · ln(1 + x)', functionTex: '\\ln(1+x)',
     evaluate: Math.log1p, center: 0, initialProbe: 0.5, view: logarithmicView,
     terms: factorials.map((_, order) => order === 0 ? fraction(0) : fraction(order % 2 ? 1 : -1, order)),
-    domain: { contains: positiveBase, explanation: 'The logarithm requires 1 + x to be positive.' },
+    domain: { contains: positiveBase, explanation: 'The logarithm requires 1 + x to be positive.', lowerBound: -1 },
+    convergence: rightClosedInterval,
+    testPoints: [
+      { x: -1, note: 'At x = −1, the terms form the negative harmonic series, which diverges.' },
+      { x: 1, note: 'At x = 1, the alternating harmonic series converges to ln(2).' },
+      { x: 1.2 },
+    ],
   }),
   createExample({
     id: 'arctangent', label: 'Arctangent · arctan(x)', functionTex: '\\arctan x',
     evaluate: Math.atan, center: 0, initialProbe: 0.75,
     view: { ...exponentialView, yMax: 2 },
     terms: factorials.map((_, order) => fraction([0, 1, 0, -1][order % 4], order || 1)),
+    convergence: closedInterval,
+    testPoints: [
+      { x: -1, note: 'At x = −1, the nonzero terms alternate and shrink to zero. The series converges to −π/4.' },
+      { x: 1, note: 'At x = 1, the nonzero terms alternate and shrink to zero. The series converges to π/4.' },
+      { x: 1.2 },
+    ],
   }),
   createExample({
     id: 'binomial-square-root', label: 'Binomial · √(1 + x)', functionTex: '\\sqrt{1+x}',
     evaluate: x => Math.sqrt(1 + x), center: 0, initialProbe: 0.5,
-    view: { ...logarithmicView, yMin: -1 }, terms: binomialTerms(1),
-    domain: { contains: x => x >= -1, explanation: 'The square root requires 1 + x to be zero or positive.' },
+    view: { ...logarithmicView, yMin: -1 }, ...binomialTerms(1),
+    domain: { contains: x => x >= -1, explanation: 'The square root requires 1 + x to be zero or positive.', lowerBound: -1 },
+    convergence: closedInterval,
+    testPoints: [
+      { x: -1, note: 'The series converges to 0 at the left endpoint.' },
+      { x: 1, note: 'The series converges to √2 at the right endpoint.' },
+      { x: 1.2 },
+    ],
   }),
   createExample({
     id: 'binomial-reciprocal-root', label: 'Binomial · 1/√(1 + x)', functionTex: '\\frac{1}{\\sqrt{1+x}}',
     evaluate: x => 1 / Math.sqrt(1 + x), center: 0, initialProbe: 0.5,
-    view: { ...logarithmicView, yMin: -1, yMax: 4 }, terms: binomialTerms(-1),
-    domain: { contains: positiveBase, explanation: 'The square root in the denominator requires 1 + x to be positive.' },
+    view: { ...logarithmicView, yMin: -1, yMax: 4 }, ...binomialTerms(-1),
+    domain: { contains: positiveBase, explanation: 'The square root in the denominator requires 1 + x to be positive.', lowerBound: -1 },
+    convergence: rightClosedInterval,
+    testPoints: [
+      { x: -1, note: 'At x = −1, the series diverges and its partial sums grow without bound.' },
+      { x: 1, note: 'At x = 1, the terms alternate and shrink to zero. The series converges to 1/√2.' },
+      { x: 1.2 },
+    ],
   }),
   createExample({
     id: 'polynomial', label: 'Polynomial · 1 + x + x²', functionTex: '1+x+x^2',
     evaluate: x => 1 + x * (1 + x), center: 0, initialProbe: 1,
     view: { ...exponentialView, yMin: -1, yMax: 8 }, terms: [fraction(1), fraction(1), fraction(1)],
     terminates: true,
+    convergence: allReal,
   }),
 ] as const
 
+export function createTaylorPlane(view: View): Plane {
+  const xSpan = view.xMax - view.xMin
+  const ySpan = view.yMax - view.yMin
+  const xStep = niceStep(xSpan)
+  const equalScale = Math.abs(xSpan / ySpan - plotAspectRatio) < 1e-9
+  return createPlane({ ...plotGeometry, ...view, xStep, yStep: equalScale ? xStep : niceStep(ySpan) })
+}
+
 export function taylorFunctionPath(example: TaylorExample, plane: Plane): string {
-  const points = samplePoints(plane, x => example.domain?.contains(x) === false ? NaN : example.evaluate(x))
-  const { discontinuity } = example
+  const { domain, discontinuity } = example
+  const xMin = Math.max(plane.xMin, domain?.lowerBound ?? plane.xMin)
+  if (xMin > plane.xMax) return ''
+  const points = samplePoints({ ...plane, xMin }, x => domain?.contains(x) === false ? NaN : example.evaluate(x))
   if (discontinuity === undefined) return curvePath(points, plane)
   return [
     curvePath(points.filter(({ x }) => x < discontinuity), plane),
@@ -140,14 +201,20 @@ export function geometricSeriesBehavior(x: number) {
 
 export function taylorTermTex(example: TaylorExample, order: number, includePower = true): string {
   const { numerator, denominator } = example.terms[order]
-  if (numerator === 0) return '0'
+  if (numerator === 0n) return '0'
 
   const offset = example.center === 0 ? 'x' : `\\left(x-${example.center}\\right)`
   const power = includePower && order > 0 ? (order === 1 ? offset : `${offset}^{${order}}`) : ''
   const factors = `${example.factor?.tex ?? ''}${power}`
-  const absoluteNumerator = Math.abs(numerator)
-  const top = absoluteNumerator === 1 && factors ? factors : `${absoluteNumerator}${factors}`
-  return denominator === 1 ? top : `\\frac{${top}}{${denominator}}`
+  if (order > fullPolynomialOrder && example.binomialTwiceExponent !== undefined) {
+    const exponent = `${example.binomialTwiceExponent === -1 ? '-' : ''}\\tfrac{1}{2}`
+    return `\\left|\\binom{${exponent}}{${order}}\\right|${factors}`
+  }
+
+  const absoluteNumerator = numerator < 0n ? -numerator : numerator
+  const top = absoluteNumerator === 1n && factors ? factors : `${absoluteNumerator}${factors}`
+  const bottom = order > fullPolynomialOrder && denominator === factorials[order] ? `${order}!` : denominator
+  return denominator === 1n ? top : `\\frac{${top}}{${bottom}}`
 }
 
 /** Evaluate the partial sum through the given order using Horner's method in x − center. */
