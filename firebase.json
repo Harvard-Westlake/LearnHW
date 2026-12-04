@@ -1,5 +1,6 @@
 {
   "hosting": {
+    "site": "learnhwcircuits",
     "public": "public",
     "cleanUrls": true,
     "ignore": [

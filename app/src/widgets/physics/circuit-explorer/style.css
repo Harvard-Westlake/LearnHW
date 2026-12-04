@@ -2,49 +2,38 @@
 .ce-heading { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
 .ce-heading .h1 { text-align: left; margin: .3rem 0; }
 .ce-heading .lead { margin-top: .4rem; }
-.ce-toolbar, .ce-modes { display: flex; gap: .5rem; flex-wrap: wrap; }
-.ce-modes { margin: 1rem 0; }
-.ce-page .ce-mode--active, .ce-page .ce-selected { background: var(--hw-brand-black, #000); color: white; border-color: var(--hw-brand-black, #000); }
+.ce-page .ce-selected { background: var(--hw-brand-black, #000); color: white; border-color: var(--hw-brand-black, #000); }
 .ce-shell.widget-shell { grid-template-columns: 250px minmax(0, 1fr) 260px; }
 .ce-shell .panel { padding: 1rem; margin: 0; }
 .ce-parts { display: grid; gap: .5rem; }
-.ce-part { display: flex; align-items: center; gap: .5rem; border: 1px solid var(--hw-border); padding: .5rem; cursor: grab; }
+.ce-part { display: flex; align-items: center; gap: .5rem; border: 1px solid var(--hw-border); padding: .5rem; cursor: grab; touch-action: none; user-select: none; }
 .ce-part strong { flex: 1; font-size: 1rem; }
 .ce-part .btn { padding: .25rem .5rem; min-width: auto; }
 .ce-part-symbol { color: var(--hw-brand-red, #da0016); font-family: monospace; font-size: 1.2rem; }
 .ce-custom { margin-top: 1rem; }
-.ce-page input { min-width: 0; width: 100%; }
+.ce-page input, .ce-page select { min-width: 0; width: 100%; }
 .ce-error { color: var(--hw-brand-red, #da0016); font-size: .9rem; }
-.ce-trash { border: 2px dashed var(--hw-border, #ccc); padding: 1rem; text-align: center; }
-.ce-trash > span { display: block; font-size: 2rem; }
-.ce-trash p { font-size: .9rem; }
-.ce-trash--ready { border-color: var(--hw-brand-red); background: var(--hw-brand-red-20); }
 .ce-board-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem; margin-bottom: 1rem; }
 .ce-board-heading h2 { margin: 0; }
 .ce-live { font-family: monospace; font-size: .875rem; }
-.ce-board { overflow-x: auto; border: 1px solid var(--hw-border); background-color: var(--hw-surface, #fff); background-image: radial-gradient(#d7d7d7 .8px, transparent .8px); background-size: 16px 16px; }
-.ce-board--dropping { outline: 3px solid var(--hw-brand-gold, #eda300); outline-offset: -3px; }
-.ce-board svg { width: 100%; min-width: 600px; display: block; }
+.ce-board { overflow: auto; max-height: 680px; border: 1px solid var(--hw-border); background-color: var(--hw-surface, #fff); background-image: radial-gradient(#d7d7d7 .8px, transparent .8px); background-size: 16px 16px; }
+.ce-board--placing { outline: 3px solid var(--hw-brand-gold, #eda300); outline-offset: -3px; }
+.ce-board svg { width: 100%; display: block; }
 .ce-wire { stroke: var(--ce-wire); stroke-width: 4; fill: none; stroke-linecap: square; }
 .ce-battery { stroke: var(--hw-brand-red, #da0016); stroke-width: 6; }
-.ce-erase { stroke: white; stroke-width: 10; fill: none; }
 .ce-svg-label { font-size: 19px; font-family: inherit; font-weight: 650; fill: var(--hw-brand-black, #000); }
 .ce-svg-note { font-size: 17px; fill: var(--ce-wire); }
-.ce-resistor { cursor: grab; outline: none; touch-action: none; }
-.ce-drag-preview { position: fixed; z-index: 1200; pointer-events: none; transform: translate(-50%, -50%); padding: .6rem 1rem; border: 2px solid var(--hw-brand-red); background: white; font-weight: 700; box-shadow: 4px 4px 0 #0002; }
-.ce-resistor-body { fill: #fbe2a8; stroke: var(--ce-wire); stroke-width: 3; animation: ce-snap .18s ease-out; transform-origin: center; transform-box: fill-box; }
-@keyframes ce-snap { from { transform: scale(1.15); } to { transform: scale(1); } }
-@media (prefers-reduced-motion: reduce) { .ce-resistor-body { animation: none; } }
+.ce-resistor { cursor: grab; outline: none; touch-action: none; user-select: none; }
+.ce-drag-preview { position: fixed; z-index: 1200; pointer-events: none; transform: translate(-50%, -50%); padding: .6rem 1rem; border: 2px solid var(--hw-brand-red); background: white; font-weight: 700; box-shadow: 4px 4px 0 #0002; white-space: nowrap; }
+.ce-resistor-body { fill: #fbe2a8; stroke: var(--ce-wire); stroke-width: 3; }
 .ce-resistor--selected .ce-resistor-body, .ce-resistor:focus .ce-resistor-body { stroke: var(--hw-brand-red, #da0016); stroke-width: 5; }
 .ce-resistor:focus .ce-resistor-body { stroke-dasharray: 5 3; }
 .ce-bands { stroke: var(--hw-brand-red, #da0016); stroke-width: 5; }
-.ce-node { fill: var(--ce-wire); }
-.ce-slot { pointer-events: none; }
-.ce-slot rect { stroke: var(--hw-brand-red, #da0016); stroke-width: 2; stroke-dasharray: 5 5; fill: white; }
-.ce-slot text { font-size: 17px; font-weight: 600; fill: var(--hw-brand-red, #da0016); }
+.ce-placement-preview { pointer-events: none; }
+.ce-placement-preview rect { stroke: var(--hw-brand-red, #da0016); stroke-width: 2; stroke-dasharray: 5 5; fill: white; }
+.ce-placement-preview text { font-size: 17px; font-weight: 600; fill: var(--hw-brand-red, #da0016); }
 .ce-status { min-height: 3em; padding: .75rem; background: var(--hw-secondary-blue-20, #e0edf8); font-size: 1rem; }
 .ce-installed { display: flex; flex-wrap: wrap; gap: .4rem; }
-.ce-installed > div { cursor: grab; }
 .ce-installed .btn { font-size: .9rem; }
 .ce-shell .metrics-grid { display: grid; grid-template-columns: 1fr; gap: .8rem; }
 .ce-shell .metric { display: flex; flex-direction: column; }
@@ -53,13 +42,49 @@
 .ce-readings { margin-bottom: 0; }
 .ce-readings > div { display: flex; justify-content: space-between; gap: .5rem; padding: .4rem 0; border-bottom: 1px solid var(--hw-border); }
 .ce-readings dt { font-size: .9rem; }
-.ce-readings dd { margin: 0; font-weight: 700; }
+.ce-readings dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
 .ce-shell .ce-explanation { border-top: 3px solid var(--hw-brand-gold, #eda300); }
-.ce-equation, .ce-formulas { font-family: monospace; overflow-wrap: anywhere; font-size: 1rem; }
-.ce-shell .ce-prediction, .ce-shell .ce-calculations { margin-top: 1rem; }
-.ce-prediction { border-left: 3px solid var(--hw-brand-red, #da0016); }
+.ce-formulas { font-family: monospace; overflow-wrap: anywhere; font-size: 1rem; }
+.ce-shell .ce-calculations { margin-top: 1rem; }
 .ce-calculations summary { cursor: pointer; font-weight: 650; font-size: 1rem; }
 .ce-open { font-weight: 600; }
 .ce-model-note { margin-top: 1.5rem; font-size: .9rem; }
+.ce-position-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; margin-top: .75rem; }
+.ce-position-buttons .btn { padding-inline: .4rem; }
+.ce-cancel { margin-top: .75rem; }
+.ce-ready { display: inline-block; padding: .4rem .75rem; background: var(--hw-brand-gold-20, #fff1cd); font-size: 1rem; }
 @media (max-width: 1200px) { .ce-shell.widget-shell { grid-template-columns: 230px minmax(0, 1fr); grid-template-areas: 'controls main' 'info main'; } }
 @media (max-width: 760px) { .ce-shell.widget-shell { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'main' 'controls' 'info'; } .ce-heading .h1 { font-size: 2rem; } .ce-board-panel { padding: .5rem !important; } .ce-shell .metric__value { font-size: 1.5rem; } }
+/* Explicit connection points remain visible on every side of the loop. */
+.ce-wire-halo { stroke: white; stroke-width: 11; fill: none; stroke-linejoin: round; }
+.ce-wire-hit { stroke: transparent; stroke-width: 22; fill: none; pointer-events: stroke; cursor: pointer; }
+.ce-open-wire { stroke: var(--hw-secondary-black); stroke-width: 2; stroke-dasharray: 6 7; fill: none; }
+.ce-hit-target { fill: transparent; stroke: none; }
+.ce-wire-site, .ce-junction { cursor: pointer; outline: none; }
+.ce-site-dot { fill: white; stroke: var(--hw-brand-red); stroke-width: 2; }
+.ce-wire-site--active .ce-site-dot { fill: var(--hw-brand-gold); stroke-width: 3; }
+.ce-wire-site:focus .ce-site-dot, .ce-wire-site:hover .ce-site-dot { r: 9; stroke-width: 3; }
+.ce-junction-dot { fill: var(--ce-wire); stroke: white; stroke-width: 2; }
+.ce-junction--selected .ce-junction-dot, .ce-junction:focus .ce-junction-dot { fill: var(--hw-brand-red); stroke: var(--hw-brand-gold); stroke-width: 3; r: 8; }
+.ce-junction-label { fill: var(--hw-secondary-black); font-size: 16px; font-weight: 600; paint-order: stroke; stroke: white; stroke-width: 4; }
+.ce-connection-options { display: grid; gap: .6rem; margin-bottom: 1rem; }
+.ce-connection-options label { display: flex; gap: .6rem; align-items: center; font-size: 1rem; }
+.ce-connection-options input { width: auto; }
+.ce-placement select { margin-bottom: .75rem; }
+.ce-calculation-body { margin-top: 1.25rem; display: grid; gap: 1.5rem; }
+.ce-calculation-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid var(--hw-border); background: var(--hw-secondary-blue-20); }
+.ce-calculation-summary > div { padding: 1rem; text-align: center; overflow-x: auto; }
+.ce-calculation-summary > div + div { border-left: 1px solid var(--hw-border); }
+.ce-calculations .katex-display { margin: .65rem 0; overflow-x: auto; overflow-y: hidden; padding: .3rem 0; }
+.ce-calculations .katex-display > .katex { white-space: nowrap; }
+.ce-reduction-list { display: grid; gap: .8rem; }
+.ce-reduction { border: 1px solid var(--hw-border); border-left: 3px solid var(--hw-brand-gold); padding: .9rem 1rem; }
+.ce-reduction > div:first-child { display: flex; gap: .75rem; align-items: center; flex-wrap: wrap; }
+.ce-group-kind { font-size: .875rem; color: var(--hw-secondary-black); }
+.ce-method-note, .ce-ohms-law { padding: 1rem; background: var(--hw-secondary-khaki-20); border: 1px solid var(--hw-border); }
+.ce-table-scroll { overflow-x: auto; }
+.ce-measurement-table { width: 100%; border-collapse: collapse; font-size: 1rem; font-variant-numeric: tabular-nums; }
+.ce-measurement-table caption { text-align: left; font-size: .875rem; color: var(--hw-secondary-black); margin-bottom: .6rem; }
+.ce-measurement-table td, .ce-measurement-table th { padding: .7rem; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--hw-border); }
+.ce-measurement-table thead { background: var(--hw-secondary-blue-20); }
+@media (max-width: 600px) { .ce-calculation-summary { grid-template-columns: 1fr; } .ce-calculation-summary > div + div { border-left: 0; border-top: 1px solid var(--hw-border); } }
