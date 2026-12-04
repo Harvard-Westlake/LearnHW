@@ -16,6 +16,7 @@ bin/
 public/app/assets/
 public/assets/
 public/index.html
+public/physics/kinematics/index.html
 
 # Environment
 .env

@@ -64,6 +64,8 @@ export type ParamControlProps = {
    */
   typedMin?: number
   typedMax?: number
+  /** For magnitudes, reflect typed negatives. Set false for bounded quantities such as elapsed time. */
+  negativeAsMagnitude?: boolean
   /** Double-clicking the slider snaps back to this value. */
   defaultValue?: number
   /** Small before/after sketch of what the parameter does. */
@@ -76,7 +78,7 @@ export type ParamControlProps = {
 const TYPED_CAP = 1_000_000
 
 export function ParamControl({
-  id, term, label, value, min, max, step, typedMin = -TYPED_CAP, typedMax = TYPED_CAP, defaultValue, glyph, hint,
+  id, term, label, value, min, max, step, typedMin = -TYPED_CAP, typedMax = TYPED_CAP, negativeAsMagnitude = typedMin >= 0, defaultValue, glyph, hint,
   format = formatNumber, onChange,
 }: ParamControlProps) {
   // Typed and stepped values land on the slider's grid so the number shown
@@ -85,7 +87,7 @@ export function ParamControl({
   // beyond it. A parameter that cannot be negative (typedMin ≥ 0) is a
   // magnitude — its sign is a Reflect toggle — so a typed −3 means 3.
   const set = (next: number) => {
-    const magnitude = typedMin >= 0 ? Math.abs(next) : next
+    const magnitude = negativeAsMagnitude ? Math.abs(next) : next
     onChange(clamp(snapToStep(magnitude, step), typedMin, typedMax))
   }
 
@@ -366,6 +368,8 @@ export function ShrinkToFitInline({ children }: { children: ReactNode }) {
  * Coordinate plane (SVG scaffold)
  * ============================================================ */
 export type CoordinatePlaneProps = {
+  xAxisLabel?: string
+  yAxisLabel?: string
   plane: Plane
   id: string
   title: string
@@ -388,7 +392,7 @@ export type CoordinatePlaneProps = {
 }
 
 export function CoordinatePlane({
-  plane, id, title, desc, children, overlay, onPan, onZoom, zoomAxis = 'both', onResetView,
+  plane, id, title, desc, children, overlay, onPan, onZoom, zoomAxis = 'both', onResetView, xAxisLabel = 'x', yAxisLabel = 'y',
 }: CoordinatePlaneProps) {
   const { width, height, margin, plotWidth, plotHeight, mapX, mapY, xTicks, yTicks, xLabelEvery = 1, yLabelEvery = 1 } = plane
   const clipId = `${id}-clip`
@@ -519,10 +523,10 @@ export function CoordinatePlane({
         {overlay}
 
         {showXAxis && (
-          <text x={margin.left + plotWidth - 10} y={mapY(0) - 8} textAnchor="end" className="xp-graph__axis-label">x</text>
+          <text x={margin.left + plotWidth - 10} y={mapY(0) - 8} textAnchor="end" className="xp-graph__axis-label">{xAxisLabel}</text>
         )}
         {showYAxis && (
-          <text x={mapX(0) + 10} y={margin.top + 16} className="xp-graph__axis-label">y</text>
+          <text x={mapX(0) + 10} y={margin.top + 16} className="xp-graph__axis-label">{yAxisLabel}</text>
         )}
       </svg>
     </div>
