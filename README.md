@@ -3,7 +3,7 @@ Classroom resources and widgets for Harvard Westlake
 
 Circuit Explorer is available at `/physics/circuit-explorer`, linked from the Physics subject page. It uses the existing admin style guide and runs entirely in the browser.
 
-Drag 0–100 Ω parts onto any wire around the loop, or use Place and click an insertion dot. Join any two existing junctions to add a branch across a single resistor, a whole path, or a bridge. Junctions can also be created directly on wires, so connection locations do not depend on resistor placement order. Drag installed resistors off the workbench to delete them; keyboard users can focus a resistor and press Delete. Wires route automatically, and the graph-based solver handles mixed circuits, open circuits, and zero-ohm shorts. Calculations use typeset equations, reduction steps, and a component measurements table.
+Draw straight wire segments between the battery, resistor terminals, and corner points on a fixed board without internal scrolling. New 0–100 Ω resistors are only inserted on drawn wires; there are no automatic routes or alternative connection modes. Drag an installed resistor off the board to delete it, or focus a resistor or wire and press Delete. Removing or moving a component never creates or stretches wires. The graph-based solver and typeset calculations continue to handle open circuits, mixed circuits, and zero-ohm shorts.
 
 Build and deploy this checkout to Firebase project `learnhwcircuits`:
 

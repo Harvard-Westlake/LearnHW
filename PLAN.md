@@ -8,19 +8,19 @@ The main question is: **Why does adding a resistor increase resistance in series
 
 ## Circuit diagram
 
-The learner sees a battery and wires arranged in a rectangular circuit, with one resistor already connected. Starting with a resistor avoids showing a battery shorted by an uninterrupted wire.
+The learner starts with a battery and one disconnected resistor on a fixed 880 × 640 drawing surface. There are no automatically generated wires. The circuit remains open until the learner draws a complete path.
 
-There are no global Series or Parallel settings. Every wire is an insertion location, including the top, bottom, sides, and existing branch leads. A separate connection action joins any two labeled junctions with a resistor branch. Learners can create new junctions directly on wires without adding a resistor first. The circuit's electrical behavior depends on its explicit connections, not the order in which resistors were placed. Mixed circuits and bridges across already-built paths are supported.
+There is only one resistor connection action: **Insert on a wire**. Learners draw their own straight segments between battery terminals, resistor terminals, and blank corner points. Both drag-to-draw and click-start/click-end interactions are supported. Each corner is explicitly chosen by the learner; there is no automatic routing. The board keeps the same bounds and a fixed display height, with no internal scrolling or expansion.
 
 ## Adding and removing resistors
 
 - A side menu contains draggable resistors with preset values of 1, 4.7, 10, 22, 47, and 100 ohms.
 - Learners can also type a custom resistance from 0 to 100 ohms. Empty, nonnumeric, negative, and out-of-range values are rejected. A zero-ohm resistor acts as an ideal link; a zero-ohm path across the battery explicitly shows a short circuit with no finite current solution.
 - Up to five resistors can be installed at once.
-- Resistors snap to the chosen wire or branch position. Insertion dots remain visible on all wires. A placement preview indicates the connection before dropping; there is no sound or sound control. Vertical wire locations use vertical resistor symbols.
-- Learners can drag existing resistors to a new connection or drag them outside the workbench to delete them. There is no trash box. Keyboard users can focus a resistor and press Delete or Backspace.
-- A Place button selects a part. For wire insertion, click a wire or its insertion dot. For a branch, choose any two junctions, then click an open board position for the new resistor. Clicking a wire in junction mode creates a new endpoint there. Existing junction labels and dropdown controls provide equivalent ways to choose endpoints.
-- A reset button restores the starting circuit. If all resistors are removed, show an open circuit rather than connecting the battery terminals directly.
+- New resistors can only be inserted on a drawn wire. Insertion replaces part of that wire with a resistor while preserving the remaining straight leads. Symbols rotate to match horizontal, vertical, or diagonal wires. There is no sound or sound control.
+- Learners can drag an existing resistor to a new position or onto a drawn wire, or drag it outside the workbench to delete it. Moving a resistor never draws or stretches wires. Previously drawn wires stay put; a terminal touching an existing wire or terminal makes a junction at that exact position. Deleting a resistor leaves an open gap without creating a bypass wire. There is no trash box. Keyboard users can focus a resistor or wire and press Delete or Backspace.
+- An Insert button selects a part, after which the learner clicks a drawn wire or its insertion dot. There are no alternative connection modes, branch dropdowns, or automatically wired branch buttons. To make a branch, the learner draws the individual wire segments and inserts its resistor manually.
+- A reset button restores the unwired battery and starting resistor. Removing a resistor never connects the battery terminals or adds a bypass wire.
 
 ## Battery
 
@@ -45,10 +45,7 @@ The model uses ideal wires, resistors, and a battery. It is a teaching simulatio
 
 ## Teaching interactions
 
-A small explanation box describes the connections in a custom circuit:
-
-- **Series:** highlight that current is the same through each resistor. Show how resistor voltage drops add to the battery voltage, illustrating the loop rule.
-- **Parallel:** highlight that each branch has the same voltage across it. Show how branch currents add to total current, illustrating the junction rule.
+The dedicated “Follow the junctions” explanation section has been removed. Live measurements and the typeset calculation panel remain available while the learner draws the circuit.
 
 Circuit values update immediately after placement, removal, or a voltage change. There is no prediction activity.
 
@@ -64,7 +61,7 @@ Use a playful retro workbench aesthetic, with small pixel details and satisfying
 - Firebase Hosting to serve the website.
 - All simulation calculations run in the browser. The first version needs no accounts, database, or server-side simulation.
 
-The internal circuit model is a graph with explicit junctions, wire edges, resistor edges, and battery terminals. Inserting a resistor splits a wire while preserving every unoccupied lead as an editable wire. Branch routing uses orthogonal paths, avoiding component bodies and existing junctions. A crossing with a gap is not a connection: only explicit edge endpoints connect electrically.
+The internal circuit model is a graph with explicit junctions, user-drawn wire edges, resistor edges, and battery terminals. Every drawn wire segment is straight. Inserting a resistor splits only the selected wire and preserves its unoccupied leads. There is no routing algorithm. A wire endpoint landing on a wire or terminal creates an explicit junction. An intermediate crossing does not connect unless a junction already exists there. Lines through component bodies or outside the fixed board bounds are rejected.
 
 Measurements use nodal analysis after merging ideal wires and zero-ohm links. Series/parallel reduction is used to explain reducible groups, not to restrict which circuits can be built. Ambiguous current splits between ideal zero-ohm branches are labeled indeterminate.
 
@@ -74,4 +71,4 @@ Measurements use nodal analysis after merging ideal wires and zero-ohm links. Se
 - An ammeter that snaps into valid series positions in a branch.
 - Undo and saved circuit examples.
 
-Freely drawn wires and multiple batteries are outside the current scope. Users choose connection endpoints and resistor positions; wires route automatically.
+Wires are manually drawn as straight segments. Multiple batteries remain outside the current scope. The workbench does not scroll, grow, pan, or zoom.

@@ -1,13 +1,15 @@
 export type Point = { x: number; y: number }
 export type Junction = Point & { id: string }
-export type Wire = { kind: 'wire' | 'gap'; id: string; from: string; to: string; points: Point[] }
+export type Wire = { kind: 'wire'; id: string; from: string; to: string; points: Point[] }
 export type Resistor = { kind: 'resistor'; id: string; from: string; to: string; points: Point[]; resistance: number; at: Point }
 export type Edge = Wire | Resistor
 export type Circuit = { nodes: Junction[]; edges: Edge[]; serial: number; positive: string; negative: string }
-export type Target = { kind: 'wire'; edge: string; point: Point } | { kind: 'branch'; from: string; to: string; point: Point }
+export type Target = { kind: 'wire'; edge: string; point: Point }
 export type Reading = Resistor & { voltage: number | null; current: number | null }
 export const LIMIT = 5
 export const GRID = 20
+export const BOARD_WIDTH = 880
+export const BOARD_HEIGHT = 640
 const snap = (v: number) => Math.round(v / GRID) * GRID
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 
@@ -22,14 +24,13 @@ export function resistanceValue(raw: string): number | null {
 export function parts(circuit: Circuit): Resistor[] { return circuit.edges.filter((e): e is Resistor => e.kind === 'resistor') }
 
 export function initialCircuit(empty = false): Circuit {
-  const nodes: Junction[] = [
-    { id: 'p', x: 80, y: 240 }, { id: 'n', x: 80, y: 320 },
-    { id: 'tl', x: 80, y: 100 }, { id: 'a', x: 320, y: 100 }, { id: 'b', x: 400, y: 100 },
-    { id: 'tr', x: 720, y: 100 }, { id: 'br', x: 720, y: 520 }, { id: 'bl', x: 80, y: 520 },
-  ]
-  const connect = (id: string, from: string, to: string): Wire => ({ kind: 'wire', id, from, to, points: [nodes.find(n => n.id === from)!, nodes.find(n => n.id === to)!] })
-  const edges: Edge[] = [connect('left-top', 'p', 'tl'), connect('top-left', 'tl', 'a'), connect('top-right', 'b', 'tr'), connect('right', 'tr', 'br'), connect('bottom', 'br', 'bl'), connect('left-bottom', 'bl', 'n')]
-  edges.push(empty ? { ...connect('opening', 'a', 'b'), kind: 'gap' } : { ...connect('r1', 'a', 'b'), kind: 'resistor', resistance: 10, at: { x: 360, y: 100 } })
+  const nodes: Junction[] = [{ id: 'p', x: 80, y: 240 }, { id: 'n', x: 80, y: 320 }]
+  const edges: Edge[] = []
+  if (!empty) {
+    const a = { id: 'a', x: 320, y: 100 }, b = { id: 'b', x: 400, y: 100 }
+    nodes.push(a, b)
+    edges.push({ kind: 'resistor', id: 'r1', from: a.id, to: b.id, points: [a, b], resistance: 10, at: { x: 360, y: 100 } })
+  }
   return { nodes, edges, serial: 10, positive: 'p', negative: 'n' }
 }
 
@@ -40,25 +41,25 @@ export function project(point: Point, a: Point, b: Point): Point {
 }
 function segments(edge: Edge) { return edge.points.slice(1).map((to, i) => ({ from: edge.points[i], to, index: i })) }
 export function wireSites(circuit: Circuit) {
-  return circuit.edges.filter(e => e.kind !== 'resistor').flatMap(edge => segments(edge).filter(s => distance(s.from, s.to) >= 20).map(s => ({
+  return circuit.edges.filter(e => e.kind === 'wire').flatMap(edge => segments(edge).filter(s => distance(s.from, s.to) >= 20).map(s => ({
     kind: 'wire' as const, edge: edge.id, point: { x: (s.from.x + s.to.x) / 2, y: (s.from.y + s.to.y) / 2 },
   })))
 }
-export function nearestWire(circuit: Circuit, point: Point): Target | null {
+export function nearestWire(circuit: Circuit, point: Point, tolerance = 22): Target | null {
   let best: Target | null = null
-  let closest = Infinity
-  for (const edge of circuit.edges) if (edge.kind !== 'resistor') for (const s of segments(edge)) {
+  let closest = tolerance
+  for (const edge of circuit.edges) if (edge.kind === 'wire') for (const s of segments(edge)) {
     const at = project(point, s.from, s.to)
     const d = distance(at, point)
-    if (d < closest) { closest = d; best = { kind: 'wire', edge: edge.id, point: at } }
+    if (d <= closest) { closest = d; best = { kind: 'wire', edge: edge.id, point: at } }
   }
   return best
 }
 export function position(part: Resistor) {
   const segment = segments(part).reduce((best, s) => distance(project(part.at, s.from, s.to), part.at) < distance(project(part.at, best.from, best.to), part.at) ? s : best)
-  return { ...part.at, vertical: segment.from.x === segment.to.x, length: Math.min(56, distance(segment.from, segment.to) * .7) }
+  const angle = Math.atan2(segment.to.y - segment.from.y, segment.to.x - segment.from.x) * 180 / Math.PI
+  return { ...part.at, angle, vertical: Math.abs(Math.sin(angle * Math.PI / 180)) > .5, length: Math.min(56, distance(segment.from, segment.to) * .7) }
 }
-
 function clone(circuit: Circuit): Circuit { return { ...circuit, nodes: [...circuit.nodes], edges: [...circuit.edges] } }
 function newId(circuit: Circuit, prefix: string) { return `${prefix}${circuit.serial++}` }
 function addNode(circuit: Circuit, point: Point) {
@@ -66,124 +67,126 @@ function addNode(circuit: Circuit, point: Point) {
   circuit.nodes.push(node)
   return node.id
 }
-function cleanPoints(points: Point[]) {
-  const result: Point[] = []
-  for (const p of points) {
-    if (result.length && distance(result[result.length - 1], p) < .01) continue
-    while (result.length > 1) {
-      const a = result[result.length - 2], b = result[result.length - 1]
-      if ((a.x === b.x && b.x === p.x) || (a.y === b.y && b.y === p.y)) result.pop()
-      else break
-    }
-    result.push(p)
-  }
-  return result
-}
 function addWire(circuit: Circuit, from: string, to: string, points: Point[]) {
-  if (from !== to) circuit.edges.push({ kind: 'wire', id: newId(circuit, 'w'), from, to, points: cleanPoints(points) })
+  const unique = points.filter((p, i) => i === 0 || distance(p, points[i - 1]) > .001)
+  if (from !== to && unique.length > 1) circuit.edges.push({ kind: 'wire', id: newId(circuit, 'w'), from, to, points: unique })
+}
+function withinBoard(p: Point) {
+  return Number.isFinite(p.x) && Number.isFinite(p.y) && p.x >= 20 && p.x <= BOARD_WIDTH - 20 && p.y >= 20 && p.y <= BOARD_HEIGHT - 20
+}
+export function anchorAt(circuit: Circuit, point: Point): Point {
+  const node = circuit.nodes.reduce<Junction | null>((best, n) => distance(n, point) <= 18 && (!best || distance(n, point) < distance(best, point)) ? n : best, null)
+  if (node) return { x: node.x, y: node.y }
+  const wire = nearestWire(circuit, point, 14)
+  if (wire) return wire.point
+  return { x: Math.max(20, Math.min(BOARD_WIDTH - 20, snap(point.x))), y: Math.max(20, Math.min(BOARD_HEIGHT - 20, snap(point.y))) }
 }
 
-// Junction creation is separate from adding a resistor, so branches never
-// require another component to be placed first just to expose an endpoint.
-export function splitWire(circuit: Circuit, target: Extract<Target, { kind: 'wire' }>) {
-  const edge = circuit.edges.find(e => e.id === target.edge && e.kind === 'wire')
-  if (!edge) throw new Error('Choose a solid wire to add a junction.')
-  const segment = segments(edge).reduce((best, s) => distance(project(target.point, s.from, s.to), target.point) < distance(project(target.point, best.from, best.to), target.point) ? s : best)
-  const length = distance(segment.from, segment.to)
-  const along = Math.max(0, Math.min(length, snap(distance(segment.from, project(target.point, segment.from, segment.to)))))
-  const point = { x: segment.from.x + (segment.to.x - segment.from.x) * along / length, y: segment.from.y + (segment.to.y - segment.from.y) * along / length }
-  if (distance(point, edge.points[0]) < .01) return { circuit, node: edge.from }
-  if (distance(point, edge.points[edge.points.length - 1]) < .01) return { circuit, node: edge.to }
-  const next = clone(circuit)
-  const node = addNode(next, point)
-  next.edges = next.edges.filter(e => e.id !== edge.id)
-  addWire(next, edge.from, node, [...edge.points.slice(0, segment.index + 1), point])
-  addWire(next, node, edge.to, [point, ...edge.points.slice(segment.index + 1)])
-  return { circuit: next, node }
-}
-
-// Orthogonal routing prefers free lanes. Crossings do not create electrical
-// junctions; only an edge's explicitly named endpoints connect it to the graph.
-function route(circuit: Circuit, from: Point, to: Point): Point[] {
-  const maxX = Math.max(880, ...circuit.nodes.map(n => n.x)) + 160
-  const maxY = Math.max(620, ...circuit.nodes.map(n => n.y)) + 160
-  const key = (p: Point) => `${p.x},${p.y}`
-  const goal = key(to), start = key(from)
-  const nodes = new Set(circuit.nodes.filter(n => distance(n, from) > 1 && distance(n, to) > 1).map(key))
-  const bodies = parts(circuit).map(position)
-  const links = circuit.edges.flatMap(segments)
-  const seen = new Map<string, number>([[start, 0]])
-  const parent = new Map<string, string>()
-  const open = [{ point: from, cost: 0, score: distance(from, to) / GRID }]
-  while (open.length) {
-    open.sort((a, b) => b.score - a.score)
-    const item = open.pop()!
-    const id = key(item.point)
-    if (item.cost !== seen.get(id)) continue
-    if (id === goal) {
-      const path: Point[] = [to]
-      let cursor = goal
-      while (cursor !== start) { cursor = parent.get(cursor)!; const [x, y] = cursor.split(',').map(Number); path.push({ x, y }) }
-      return cleanPoints(path.reverse())
-    }
-    for (const [dx, dy] of [[GRID, 0], [-GRID, 0], [0, GRID], [0, -GRID]]) {
-      const p = { x: item.point.x + dx, y: item.point.y + dy }
-      const pid = key(p)
-      if (p.x < 20 || p.y < 20 || p.x > maxX || p.y > maxY || (nodes.has(pid) && pid !== goal)) continue
-      const middle = { x: (p.x + item.point.x) / 2, y: (p.y + item.point.y) / 2 }
-      if (Math.abs(middle.x - 80) < 36 && Math.abs(middle.y - 280) < 36) continue
-      if (bodies.some(b => Math.abs(middle.x - b.x) < (b.vertical ? 20 : b.length / 2 + 4) && Math.abs(middle.y - b.y) < (b.vertical ? b.length / 2 + 4 : 20))) continue
-      const overlaps = links.filter(s => distance(project(middle, s.from, s.to), middle) < 1).length
-      const cost = item.cost + 1 + overlaps * 30
-      if (cost >= (seen.get(pid) ?? Infinity)) continue
-      seen.set(pid, cost); parent.set(pid, id)
-      open.push({ point: p, cost, score: cost + (Math.abs(p.x - to.x) + Math.abs(p.y - to.y)) / GRID })
-    }
+function crossesBox(a: Point, b: Point, halfX: number, halfY: number) {
+  let low = 0, high = 1
+  for (const axis of ['x', 'y'] as const) {
+    const half = axis === 'x' ? halfX : halfY
+    const delta = b[axis] - a[axis]
+    if (Math.abs(delta) < 1e-9) { if (Math.abs(a[axis]) >= half) return false; continue }
+    const first = (-half - a[axis]) / delta, second = (half - a[axis]) / delta
+    low = Math.max(low, Math.min(first, second)); high = Math.min(high, Math.max(first, second))
+    if (low >= high) return false
   }
-  throw new Error('There is no clear route at that spot. Choose another position for the component.')
+  return high > 0 && low < 1
+}
+function crossesBody(circuit: Circuit, a: Point, b: Point, except?: string) {
+  if (crossesBox({ x: a.x - 80, y: a.y - 280 }, { x: b.x - 80, y: b.y - 280 }, 31, 25)) return true
+  return parts(circuit).some(part => {
+    if (part.id === except) return false
+    const p = position(part), angle = -p.angle * Math.PI / 180
+    const local = (point: Point) => ({ x: (point.x - p.x) * Math.cos(angle) - (point.y - p.y) * Math.sin(angle), y: (point.x - p.x) * Math.sin(angle) + (point.y - p.y) * Math.cos(angle) })
+    return crossesBox(local(a), local(b), p.length / 2 + 1, 16)
+  })
+}
+
+// A wire endpoint makes an explicit junction at its position. Intermediate
+// crossings remain unconnected unless a labeled junction already exists there.
+function junctionAt(circuit: Circuit, point: Point): string {
+  const coincident = circuit.nodes.filter(n => distance(n, point) < .01)
+  const id = coincident[0]?.id ?? addNode(circuit, point)
+  if (coincident.length > 1) {
+    const aliases = new Set(coincident.slice(1).map(n => n.id))
+    circuit.edges = circuit.edges.map(e => ({ ...e, from: aliases.has(e.from) ? id : e.from, to: aliases.has(e.to) ? id : e.to }))
+    circuit.nodes = circuit.nodes.filter(n => !aliases.has(n.id))
+  }
+  for (const edge of [...circuit.edges]) {
+    if (edge.kind !== 'wire') continue
+    const segment = segments(edge).find(s => distance(project(point, s.from, s.to), point) < .01)
+    if (!segment) continue
+    if (edge.from === id || edge.to === id) continue
+    circuit.edges = circuit.edges.filter(e => e.id !== edge.id)
+    addWire(circuit, edge.from, id, [...edge.points.slice(0, segment.index + 1), point])
+    addWire(circuit, id, edge.to, [point, ...edge.points.slice(segment.index + 1)])
+  }
+  return id
+}
+export function drawWire(circuit: Circuit, start: Point, end: Point): Circuit {
+  if (!withinBoard(start) || !withinBoard(end)) throw new Error('Keep both wire endpoints inside the workbench.')
+  if (distance(start, end) < 8) throw new Error('Choose a different endpoint for the wire.')
+  if (crossesBody(circuit, start, end)) throw new Error('That line crosses a component. Choose a corner and draw another straight segment around it.')
+  const next = clone(circuit)
+  junctionAt(next, start); junctionAt(next, end)
+  const intermediate = next.nodes.filter(n => distance(project(n, start, end), n) < .01).map(({ x, y }) => ({ x, y }))
+  for (const point of intermediate) junctionAt(next, point)
+  const along = next.nodes.filter(n => distance(project(n, start, end), n) < .01)
+    .sort((a, b) => distance(start, a) - distance(start, b))
+  for (let i = 1; i < along.length; i++) {
+    const a = along[i - 1], b = along[i]
+    if (!next.edges.some(e => e.kind === 'wire' && ((e.from === a.id && e.to === b.id) || (e.from === b.id && e.to === a.id)))) addWire(next, a.id, b.id, [a, b])
+  }
+  return next
 }
 
 export function place(circuit: Circuit, target: Target, resistance: number, id: string): Circuit {
   if (resistanceValue(String(resistance)) === null) throw new Error('Enter a resistance from 0 to 100 Ω.')
   if (parts(circuit).length >= LIMIT) throw new Error('Remove a resistor before adding another; this workbench holds five.')
+  const edge = circuit.edges.find(e => e.id === target.edge && e.kind === 'wire')
+  if (!edge) throw new Error('Draw a wire first, then insert a resistor on it.')
   const next = clone(circuit)
-  if (target.kind === 'wire') {
-    const edge = next.edges.find(e => e.id === target.edge && e.kind !== 'resistor')
-    if (!edge) throw new Error('Choose an available wire location.')
-    const segment = segments(edge).reduce((best, s) => distance(project(target.point, s.from, s.to), target.point) < distance(project(target.point, best.from, best.to), target.point) ? s : best)
-    next.edges = next.edges.filter(e => e.id !== edge.id)
-    const length = distance(segment.from, segment.to)
-    const dx = (segment.to.x - segment.from.x) / length, dy = (segment.to.y - segment.from.y) / length
-    const projected = project(target.point, segment.from, segment.to)
-    const along = length < 120 ? length / 2 : Math.max(40, Math.min(length - 40, snap(distance(segment.from, projected))))
-    const at = { x: segment.from.x + dx * along, y: segment.from.y + dy * along }
-    const half = length < 120 ? length / 2 : 40
-    const a = { x: at.x - dx * half, y: at.y - dy * half }, b = { x: at.x + dx * half, y: at.y + dy * half }
-    // Preserve all unoccupied leads, even when the chosen segment is short.
-    const from = distance(a, edge.points[0]) < .01 ? edge.from : addNode(next, a)
-    const to = distance(b, edge.points[edge.points.length - 1]) < .01 ? edge.to : addNode(next, b)
-    addWire(next, edge.from, from, [...edge.points.slice(0, segment.index + 1), a])
-    addWire(next, to, edge.to, [b, ...edge.points.slice(segment.index + 1)])
-    next.edges.push({ kind: 'resistor', id, resistance, from, to, points: [a, b], at })
-    // The first resistor can be put on any side of an otherwise open loop.
-    if (!parts(circuit).length) next.edges = next.edges.map(e => e.kind === 'gap' ? { ...e, kind: 'wire' } : e)
-  } else {
-    const from = next.nodes.find(n => n.id === target.from), to = next.nodes.find(n => n.id === target.to)
-    if (!from || !to || from.id === to.id) throw new Error('Choose two different junctions.')
-    let at = { x: Math.max(140, snap(target.point.x)), y: Math.max(60, snap(target.point.y)) }
-    const existing = parts(circuit).map(position)
-    // Keep the new symbol away from existing components and junctions.
-    let attempts = 0
-    while ((at.x < 180 && Math.abs(at.y - 280) < 70) || existing.some(p => Math.abs(p.x - at.x) < 110 && Math.abs(p.y - at.y) < 75) || next.nodes.some(p => Math.abs(p.x - at.x) < 65 && Math.abs(p.y - at.y) < 30)) {
-      at = { ...at, y: at.y + 80 }
-      if (++attempts > 30) throw new Error('Choose a clearer position for the branch.')
-    }
-    const a = { x: at.x - 40, y: at.y }, b = { x: at.x + 40, y: at.y }
-    const left = addNode(next, a), right = addNode(next, b)
-    next.edges.push({ kind: 'resistor', id, resistance, from: left, to: right, points: [a, b], at })
-    addWire(next, from.id, left, route(next, from, a))
-    addWire(next, right, to.id, route(next, b, to))
-  }
+  const segment = segments(edge).reduce((best, s) => distance(project(target.point, s.from, s.to), target.point) < distance(project(target.point, best.from, best.to), target.point) ? s : best)
+  const length = distance(segment.from, segment.to)
+  const dx = (segment.to.x - segment.from.x) / length, dy = (segment.to.y - segment.from.y) / length
+  const projected = project(target.point, segment.from, segment.to)
+  const along = length < 120 ? length / 2 : Math.max(40, Math.min(length - 40, snap(distance(segment.from, projected))))
+  const at = { x: segment.from.x + dx * along, y: segment.from.y + dy * along }
+  const half = length < 120 ? length / 2 : 40
+  const a = { x: at.x - dx * half, y: at.y - dy * half }, b = { x: at.x + dx * half, y: at.y + dy * half }
+  if (!withinBoard(a) || !withinBoard(b)) throw new Error('Choose a wire location inside the workbench.')
+  if (crossesBody(circuit, a, b)) throw new Error('Choose a wire location clear of the other components.')
+  const from = distance(a, edge.points[0]) < .01 ? edge.from : addNode(next, a)
+  const to = distance(b, edge.points[edge.points.length - 1]) < .01 ? edge.to : addNode(next, b)
+  next.edges = next.edges.filter(e => e.id !== edge.id)
+  addWire(next, edge.from, from, [...edge.points.slice(0, segment.index + 1), a])
+  addWire(next, to, edge.to, [b, ...edge.points.slice(segment.index + 1)])
+  next.edges.push({ kind: 'resistor', id, resistance, from, to, points: [a, b], at })
+  return next
+}
+
+export function remove(circuit: Circuit, id: string): Circuit {
+  const next = clone(circuit)
+  next.edges = next.edges.filter(e => e.id !== id)
+  next.nodes = next.nodes.filter(n => n.id === next.positive || n.id === next.negative || next.edges.some(e => e.from === n.id || e.to === n.id))
+  return next
+}
+export function relocate(circuit: Circuit, id: string, point: Point): Circuit {
+  const part = parts(circuit).find(r => r.id === id)
+  if (!part) return circuit
+  const at = { x: snap(point.x), y: snap(point.y) }
+  const p = position(part), angle = p.angle * Math.PI / 180
+  const a = { x: at.x - 40 * Math.cos(angle), y: at.y - 40 * Math.sin(angle) }
+  const b = { x: at.x + 40 * Math.cos(angle), y: at.y + 40 * Math.sin(angle) }
+  if (!withinBoard(a) || !withinBoard(b)) throw new Error('Keep the whole resistor inside the workbench.')
+  if (crossesBody(circuit, a, b, id)) throw new Error('Choose a position away from the other components.')
+  const next = remove(circuit, id)
+  // Never draw or stretch wires when moving a part. Direct terminal contact
+  // at its new position is a junction, just like a manually drawn endpoint.
+  const from = junctionAt(next, a), to = junctionAt(next, b)
+  next.edges.push({ ...part, from, to, at, points: [a, b] })
   return next
 }
 
@@ -192,31 +195,6 @@ function roots(circuit: Circuit, includeZero: boolean) {
   function root(id: string): string { const p = parent.get(id)!; if (p !== id) parent.set(id, root(p)); return parent.get(id)! }
   for (const edge of circuit.edges) if (edge.kind === 'wire' || (includeZero && edge.kind === 'resistor' && edge.resistance === 0)) parent.set(root(edge.from), root(edge.to))
   return root
-}
-export function remove(circuit: Circuit, id: string): Circuit {
-  const part = parts(circuit).find(p => p.id === id)
-  if (!part) return circuit
-  if (parts(circuit).length === 1) return initialCircuit(true)
-  const next = clone(circuit), root = roots(circuit, false)
-  const degrees = new Map<string, number>()
-  const bump = (node: string) => degrees.set(root(node), (degrees.get(root(node)) ?? 0) + 1)
-  for (const r of parts(circuit)) { bump(r.from); bump(r.to) }
-  bump(circuit.positive); bump(circuit.negative)
-  const bypass = root(part.from) !== root(part.to) && (degrees.get(root(part.from)) === 2 || degrees.get(root(part.to)) === 2)
-  next.edges = next.edges.filter(e => e.id !== id)
-  if (bypass) next.edges.push({ ...part, kind: 'wire', id: newId(next, 'w') })
-  // Remove empty branch leads, while keeping the battery and installed parts.
-  let changed = true
-  while (changed) {
-    changed = false
-    for (const node of next.nodes) {
-      if (node.id === next.positive || node.id === next.negative) continue
-      const incident = next.edges.filter(e => e.from === node.id || e.to === node.id)
-      if (incident.length === 1 && incident[0].kind === 'wire') { next.edges = next.edges.filter(e => e.id !== incident[0].id); changed = true }
-    }
-  }
-  next.nodes = next.nodes.filter(n => n.id === next.positive || n.id === next.negative || next.edges.some(e => e.from === n.id || e.to === n.id))
-  return next
 }
 
 function solve(matrix: number[][], rhs: number[]): number[] | null {
@@ -297,12 +275,9 @@ export function measure(circuit: Circuit, voltage: number) {
   return { resistance: current > 0 ? voltage / current : Infinity, current, shorted: false, components }
 }
 
-export function layout(circuit: Circuit) {
-  return {
-    viewWidth: Math.max(880, ...circuit.nodes.map(n => n.x + 100), ...circuit.edges.flatMap(e => e.points.map(p => p.x + 100))),
-    viewHeight: Math.max(640, ...circuit.nodes.map(n => n.y + 100), ...circuit.edges.flatMap(e => e.points.map(p => p.y + 100))),
-  }
-}
+
+export function layout() { return { viewWidth: BOARD_WIDTH, viewHeight: BOARD_HEIGHT } }
+
 export function format(value: number | null): string {
   if (value === null) return 'Indeterminate'
   if (value === Infinity) return '∞'

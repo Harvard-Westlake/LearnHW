@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { initialCircuit, layout, measure, nearestWire, parts, place, position, positiveValue, reductions, remove, resistanceValue, splitWire, wireSites, type Circuit, type Edge, type Resistor } from './model'
+import { BOARD_HEIGHT, BOARD_WIDTH, anchorAt, drawWire, initialCircuit, layout, measure, nearestWire, parts, place, position, positiveValue, reductions, relocate, remove, resistanceValue, wireSites, type Circuit, type Edge, type Point, type Resistor } from './model'
 
-const branch = (c: Circuit, from: string, to: string, value: number, id: string, x = 440, y = 300) => place(c, { kind: 'branch', from, to, point: { x, y } }, value, id)
-const onWire = (c: Circuit, edge: string, value: number, id: string, x = 400, y = 520) => place(c, { kind: 'wire', edge, point: { x, y } }, value, id)
 function raw(nodes: string[], resistorEdges: [string, string, number][], wires: [string, string][] = []): Circuit {
   const points = nodes.map((id, i) => ({ id, x: 80 + i * 120, y: 100 }))
   const connect = (from: string, to: string) => [points.find(n => n.id === from)!, points.find(n => n.id === to)!]
@@ -10,123 +8,23 @@ function raw(nodes: string[], resistorEdges: [string, string, number][], wires: 
   edges.push(...resistorEdges.map(([from, to, resistance], i): Resistor => ({ kind: 'resistor', id: `r${i + 1}`, from, to, resistance, points: connect(from, to), at: connect(from, to)[0] })))
   return { nodes: points, edges, serial: 100, positive: nodes[0], negative: nodes[nodes.length - 1] }
 }
-
-describe('all wire locations', () => {
-  it('offers placement on top, bottom, both sides, and every branch lead', () => {
-    const c = initialCircuit()
-    expect(new Set(wireSites(c).map(s => s.edge))).toEqual(new Set(['left-top', 'top-left', 'top-right', 'right', 'bottom', 'left-bottom']))
-    for (const site of wireSites(c)) {
-      const next = place(c, site, 20, 'r2')
-      expect(parts(next)).toHaveLength(2)
-      expect(measure(next, 9).resistance).toBeCloseTo(30)
-      const at = position(parts(next).find(r => r.id === 'r2')!)
-      expect(at.x >= 80 && at.x <= 720 && at.y >= 100 && at.y <= 520).toBe(true)
-    }
-    const next = branch(c, 'a', 'b', 20, 'r2')
-    const newSites = wireSites(next).filter(s => !wireSites(c).some(old => old.edge === s.edge))
-    expect(newSites.length).toBeGreaterThan(0)
-    for (const site of newSites) expect(parts(place(next, site, 10, 'r3'))).toHaveLength(3)
-  })
-  it('preserves the physical bottom/right/left position after inserting a part', () => {
-    for (const [edge, x, y, vertical] of [['bottom', 400, 520, false], ['right', 720, 300, true], ['left-bottom', 80, 420, true]] as const) {
-      const next = onWire(initialCircuit(), edge, 22, 'r2', x, y)
-      const p = position(parts(next).find(r => r.id === 'r2')!)
-      expect(p.x).toBeCloseTo(x); expect(p.y).toBeCloseTo(y); expect(p.vertical).toBe(vertical)
-    }
-  })
-  it('keeps every remaining lead available without requiring a long segment', () => {
-    let c = onWire(initialCircuit(), 'top-left', 10, 'r2', 160, 100)
-    const tiny = wireSites(c).sort((a, b) => {
-      const length = (id: string) => { const e = c.edges.find(e => e.id === id)!; return Math.hypot(e.points[0].x - e.points.at(-1)!.x, e.points[0].y - e.points.at(-1)!.y) }
-      return length(a.edge) - length(b.edge)
-    })[0]
-    c = place(c, tiny, 10, 'r3')
-    expect(parts(c)).toHaveLength(3)
-    expect(measure(c, 9).resistance).toBeCloseTo(30)
-  })
-  it('keeps the other segments of a bent wire editable after filling a short segment', () => {
-    const c = initialCircuit()
-    const wire = c.edges.find(e => e.id === 'top-left')!
-    wire.points = [{ x: 80, y: 100 }, { x: 80, y: 140 }, { x: 320, y: 140 }, { x: 320, y: 100 }]
-    const next = onWire(c, 'top-left', 20, 'r2', 80, 120)
-    const site = nearestWire(next, { x: 200, y: 140 })!
-    expect(site.point).toEqual({ x: 200, y: 140 })
-    const completed = place(next, site, 30, 'r3')
-    expect(measure(completed, 9).resistance).toBeCloseTo(60)
-  })
-  it('places the first resistor on any side of an empty loop and closes only its gap', () => {
-    const empty = initialCircuit(true)
-    expect(measure(empty, 9)).toMatchObject({ current: 0, resistance: Infinity })
-    for (const site of wireSites(empty)) {
-      const next = place(empty, site, 10, 'r2')
-      expect(measure(next, 9).resistance).toBeCloseTo(10)
-    }
-  })
-})
-
-describe('order-independent connections', () => {
-  it('can start with a branch across the battery without placing another part first', () => {
-    const c = branch(initialCircuit(true), 'p', 'n', 22, 'r2')
-    expect(parts(c)).toHaveLength(1)
-    expect(measure(c, 9).resistance).toBeCloseTo(22)
-  })
-  it('preserves the same result for every ordering of two insertions and a spanning branch', () => {
-    const operations = [
-      (c: Circuit) => onWire(c, 'bottom', 20, 'r2'),
-      (c: Circuit) => onWire(c, 'right', 30, 'r3', 720, 300),
-      (c: Circuit) => branch(c, 'p', 'n', 40, 'r4'),
-    ]
-    for (const order of [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]]) {
-      const circuit = order.reduce((c, index) => operations[index](c), initialCircuit())
-      expect(measure(circuit, 9).resistance).toBeCloseTo(24)
-    }
-  })
-  it('creates branch endpoints on any wire before adding any extra resistors', () => {
-    let c = initialCircuit()
-    const first = splitWire(c, { kind: 'wire', edge: 'top-left', point: { x: 200, y: 100 } })
-    c = first.circuit
-    const second = splitWire(c, { kind: 'wire', edge: 'bottom', point: { x: 400, y: 520 } })
-    c = second.circuit
-    expect(parts(c)).toHaveLength(1)
-    expect(measure(c, 9).resistance).toBeCloseTo(10)
-    expect(measure(branch(c, first.node, second.node, 20, 'r2'), 9).resistance).toBeCloseTo(20 / 3)
-    expect(measure(place(c, nearestWire(c, { x: 600, y: 520 })!, 10, 'r3'), 9).resistance).toBeCloseTo(20)
-  })
-  it('reuses existing wire endpoints without creating coincident junctions', () => {
-    const c = initialCircuit()
-    const result = splitWire(c, { kind: 'wire', edge: 'bottom', point: { x: 720, y: 520 } })
-    expect(result.circuit).toBe(c)
-    expect(result.node).toBe('br')
-  })
-  it('adds a branch across an entire built path, not only one resistor', () => {
-    const c = onWire(initialCircuit(), 'bottom', 20, 'r2')
-    const next = branch(c, 'p', 'n', 30, 'r3')
-    expect(measure(next, 9).resistance).toBeCloseTo(15)
-  })
-  it('gives the same circuit when the branch is built before or after its series path', () => {
-    const pathFirst = branch(onWire(initialCircuit(), 'bottom', 20, 'r2'), 'p', 'n', 30, 'r3')
-    const branchFirst = onWire(branch(initialCircuit(), 'p', 'n', 30, 'r3'), 'bottom', 20, 'r2')
-    const a = measure(pathFirst, 9), b = measure(branchFirst, 9)
-    expect(a.resistance).toBeCloseTo(b.resistance)
-    for (const part of a.components) {
-      const other = b.components.find(r => r.id === part.id)!
-      expect(part.current).toBeCloseTo(other.current!); expect(part.voltage).toBeCloseTo(other.voltage!)
-    }
-  })
-  it('keeps connections fixed when another resistor splits an existing wire', () => {
-    const c = branch(initialCircuit(), 'a', 'b', 20, 'r2')
-    const next = onWire(c, 'bottom', 10, 'r3')
-    expect(measure(next, 9).resistance).toBeCloseTo(10 + 20 / 3)
-  })
-  it('permits every distinct pair of existing junctions as a branch', () => {
-    const c = initialCircuit()
-    for (let a = 0; a < c.nodes.length; a++) for (let b = a + 1; b < c.nodes.length; b++) {
-      const next = branch(c, c.nodes[a].id, c.nodes[b].id, 22, 'r2', 440, 300)
-      expect(parts(next)).toHaveLength(2)
-      expect(Number.isFinite(measure(next, 9).current)).toBe(true)
-    }
-  })
-})
+function ring(): Circuit {
+  let c = initialCircuit()
+  const segments: [Point, Point][] = [
+    [{ x: 80, y: 240 }, { x: 80, y: 100 }], [{ x: 80, y: 100 }, { x: 320, y: 100 }],
+    [{ x: 400, y: 100 }, { x: 720, y: 100 }], [{ x: 720, y: 100 }, { x: 720, y: 520 }],
+    [{ x: 720, y: 520 }, { x: 80, y: 520 }], [{ x: 80, y: 520 }, { x: 80, y: 320 }],
+  ]
+  for (const [a, b] of segments) c = drawWire(c, a, b)
+  return c
+}
+function parallel(): Circuit {
+  let c = ring()
+  c = drawWire(c, { x: 320, y: 100 }, { x: 320, y: 300 })
+  c = drawWire(c, { x: 320, y: 300 }, { x: 400, y: 300 })
+  c = drawWire(c, { x: 400, y: 300 }, { x: 400, y: 100 })
+  return place(c, nearestWire(c, { x: 360, y: 300 })!, 20, 'r2')
+}
 
 describe('general electrical solver', () => {
   it('obeys series loop voltages', () => {
@@ -172,40 +70,140 @@ describe('general electrical solver', () => {
   })
 })
 
-describe('removal and calculations', () => {
-  it('reconnects a series path but removes a parallel branch without shorting it', () => {
-    const series = onWire(initialCircuit(), 'bottom', 20, 'r2')
-    expect(measure(remove(series, 'r2'), 9).resistance).toBeCloseTo(10)
-    const parallel = branch(initialCircuit(), 'a', 'b', 20, 'r2')
-    expect(measure(remove(parallel, 'r2'), 9).resistance).toBeCloseTo(10)
-    expect(measure(remove(initialCircuit(), 'r1'), 9)).toMatchObject({ current: 0, resistance: Infinity, shorted: false })
+
+describe('manual straight wires', () => {
+  it('starts with a battery and a disconnected resistor, with no automatic wires', () => {
+    const c = initialCircuit()
+    expect(parts(c)).toHaveLength(1)
+    expect(c.edges.filter(e => e.kind === 'wire')).toHaveLength(0)
+    expect(wireSites(c)).toEqual([])
+    expect(measure(c, 9)).toMatchObject({ current: 0, resistance: Infinity })
   })
-  it('can move a resistor to another side without duplicating it', () => {
-    const c = onWire(initialCircuit(), 'bottom', 20, 'r2')
-    const moved = onWire(remove(c, 'r2'), 'right', 20, 'r2', 720, 300)
-    expect(parts(moved).map(r => r.id).sort()).toEqual(['r1', 'r2'])
-    expect(measure(moved, 9).resistance).toBeCloseTo(30)
+  it('adds exactly the requested straight line, including diagonal lines', () => {
+    const c = drawWire(initialCircuit(), { x: 80, y: 240 }, { x: 320, y: 100 })
+    const wires = c.edges.filter(e => e.kind === 'wire')
+    expect(wires).toHaveLength(1)
+    expect(wires[0].points.map(({ x, y }) => ({ x, y }))).toEqual([{ x: 80, y: 240 }, { x: 320, y: 100 }])
+    expect(measure(c, 9).current).toBe(0)
   })
-  it('produces actual series/parallel reduction steps from the graph', () => {
-    const c = onWire(branch(initialCircuit(), 'a', 'b', 20, 'r2'), 'bottom', 10, 'r3')
-    const result = reductions(c, new Map(parts(c).map(r => [r.id, r.id.toUpperCase()])))
-    expect(result.complete).toBe(true)
-    expect(result.steps.map(s => s.kind)).toEqual(['parallel', 'series'])
-    expect(result.steps.at(-1)!.result).toBeCloseTo(measure(c, 9).resistance)
+  it('conducts only when the user completes the battery/resistor path', () => {
+    const c = ring()
+    expect(c.edges.filter(e => e.kind === 'wire')).toHaveLength(6)
+    expect(measure(c, 9)).toMatchObject({ current: .9, resistance: 10 })
   })
-  it('keeps symbols and routes finite and inside the computed workbench', () => {
-    const c = branch(initialCircuit(), 'p', 'n', 47, 'r2')
-    const bounds = layout(c)
-    for (const e of c.edges) for (const p of e.points) {
-      expect(Number.isFinite(p.x) && Number.isFinite(p.y)).toBe(true)
-      expect(p.x).toBeLessThan(bounds.viewWidth); expect(p.y).toBeLessThan(bounds.viewHeight)
+  it('supports a manually drawn parallel branch without generating any routes', () => {
+    const c = parallel()
+    expect(measure(c, 9).resistance).toBeCloseTo(20 / 3)
+    for (const edge of c.edges) expect(edge.points).toHaveLength(2)
+  })
+  it('does not join intermediate crossings but does join an explicit endpoint', () => {
+    let c = initialCircuit(true)
+    c = drawWire(c, { x: 80, y: 240 }, { x: 720, y: 240 })
+    c = drawWire(c, { x: 80, y: 320 }, { x: 400, y: 320 })
+    c = drawWire(c, { x: 400, y: 320 }, { x: 400, y: 160 })
+    expect(measure(c, 9).shorted).toBe(false)
+    expect(c.nodes.some(n => n.x === 400 && n.y === 240)).toBe(false)
+    c = drawWire(c, { x: 400, y: 240 }, { x: 600, y: 240 })
+    expect(measure(c, 9).shorted).toBe(true)
+    expect(c.nodes.filter(n => n.x === 400 && n.y === 240)).toHaveLength(1)
+  })
+  it('connects a drawn line through an existing explicit junction', () => {
+    let c = initialCircuit(true)
+    c = drawWire(c, { x: 400, y: 160 }, { x: 400, y: 240 })
+    c = drawWire(c, { x: 80, y: 240 }, { x: 720, y: 240 })
+    const middle = c.nodes.find(n => n.x === 400 && n.y === 240)!
+    expect(c.edges.filter(e => e.from === middle.id || e.to === middle.id)).toHaveLength(3)
+  })
+  it('snaps near terminals and wires but not distant resistor insertions', () => {
+    const c = ring()
+    expect(anchorAt(c, { x: 84, y: 243 })).toEqual({ x: 80, y: 240 })
+    expect(anchorAt(c, { x: 500, y: 514 })).toEqual({ x: 500, y: 520 })
+    expect(nearestWire(c, { x: 440, y: 320 })).toBeNull()
+  })
+  it('rejects lines through component bodies, outside the board, or of zero length', () => {
+    const c = initialCircuit()
+    expect(() => drawWire(c, { x: 320, y: 100 }, { x: 400, y: 100 })).toThrow('component')
+    expect(() => drawWire(c, { x: 80, y: 240 }, { x: 80, y: 320 })).toThrow('component')
+    expect(() => drawWire(c, { x: 80, y: 240 }, { x: 900, y: 200 })).toThrow('inside')
+    expect(() => drawWire(c, { x: 80, y: 240 }, { x: 80, y: 240 })).toThrow('different')
+  })
+  it('does not duplicate an existing wire', () => {
+    const c = drawWire(initialCircuit(), { x: 80, y: 240 }, { x: 320, y: 100 })
+    const next = drawWire(c, { x: 320, y: 100 }, { x: 80, y: 240 })
+    expect(next.edges).toHaveLength(c.edges.length)
+  })
+})
+
+describe('insert on a drawn wire', () => {
+  it('supports every wire around a manually drawn loop', () => {
+    const c = ring()
+    expect(wireSites(c)).toHaveLength(6)
+    for (const site of wireSites(c)) {
+      const next = place(c, site, 20, 'r2')
+      expect(measure(next, 9).resistance).toBeCloseTo(30)
+      expect(parts(next)).toHaveLength(2)
     }
-    expect(nearestWire(c, { x: 400, y: 520 })?.kind).toBe('wire')
   })
-  it('validates values and rejects self-connections', () => {
+  it('does not create wires when an insertion has no real wire target', () => {
+    const c = initialCircuit()
+    expect(() => place(c, { kind: 'wire', edge: 'missing', point: { x: 440, y: 320 } }, 22, 'r2')).toThrow('Draw a wire first')
+    expect(c.edges).toHaveLength(1)
+  })
+  it('aligns a resistor with a diagonal wire', () => {
+    let c = drawWire(initialCircuit(), { x: 440, y: 300 }, { x: 640, y: 500 })
+    c = place(c, nearestWire(c, { x: 540, y: 400 })!, 22, 'r2')
+    const part = parts(c).find(r => r.id === 'r2')!
+    expect(position(part).angle).toBeCloseTo(45)
+    expect(part.points[1].x - part.points[0].x).toBeCloseTo(part.points[1].y - part.points[0].y)
+    expect(measure(c, 9).current).toBe(0)
+  })
+  it('gives the same measurements when resistor insertion and branch drawing are reordered', () => {
+    const first = ring()
+    const middle = nearestWire(first, { x: 400, y: 520 })!
+    let c = place(first, middle, 10, 'r3')
+    c = drawWire(c, { x: 320, y: 100 }, { x: 320, y: 300 })
+    c = drawWire(c, { x: 320, y: 300 }, { x: 400, y: 300 })
+    c = drawWire(c, { x: 400, y: 300 }, { x: 400, y: 100 })
+    c = place(c, nearestWire(c, { x: 360, y: 300 })!, 20, 'r2')
+    const reversed = place(parallel(), nearestWire(parallel(), { x: 400, y: 520 })!, 10, 'r3')
+    expect(measure(c, 9).resistance).toBeCloseTo(measure(reversed, 9).resistance)
+  })
+})
+
+describe('manual removal, movement, and fixed bounds', () => {
+  it('deleting a resistor leaves the drawn wires unchanged and opens the circuit', () => {
+    const c = ring(), next = remove(c, 'r1')
+    expect(next.edges).toEqual(c.edges.filter(e => e.kind === 'wire'))
+    expect(measure(next, 9)).toMatchObject({ current: 0, resistance: Infinity, shorted: false })
+  })
+  it('deleting a wire does not reconnect or reroute any other wire', () => {
+    const c = ring(), wire = c.edges.find(e => e.kind === 'wire')!
+    const next = remove(c, wire.id)
+    expect(next.edges).toEqual(c.edges.filter(e => e.id !== wire.id))
+    expect(measure(next, 9).current).toBe(0)
+  })
+  it('moving a resistor disconnects it and keeps all drawn wires in place', () => {
+    const c = ring(), next = relocate(c, 'r1', { x: 500, y: 300 })
+    expect(next.edges.filter(e => e.kind === 'wire')).toEqual(c.edges.filter(e => e.kind === 'wire'))
+    expect(parts(next)).toHaveLength(1)
+    expect(position(parts(next)[0])).toMatchObject({ x: 500, y: 300 })
+    expect(measure(next, 9).current).toBe(0)
+  })
+  it('keeps the board the same size and rejects components outside it', () => {
+    expect(layout()).toEqual({ viewWidth: BOARD_WIDTH, viewHeight: BOARD_HEIGHT })
+    expect(() => relocate(initialCircuit(), 'r1', { x: 880, y: 300 })).toThrow('inside')
+    expect(() => drawWire(initialCircuit(), { x: 40, y: 40 }, { x: 40, y: 700 })).toThrow('inside')
+  })
+  it('preserves group reductions for manually drawn circuits', () => {
+    const c = parallel(), result = reductions(c, new Map(parts(c).map(r => [r.id, r.id.toUpperCase()])))
+    expect(result.complete).toBe(true)
+    expect(result.steps[0].kind).toBe('parallel')
+    expect(result.steps[0].result).toBeCloseTo(measure(c, 9).resistance)
+  })
+  it('continues validating resistor and battery values', () => {
     for (const raw of ['0', '4.7', '100']) expect(resistanceValue(raw)).toBe(Number(raw))
     for (const raw of ['', ' ', '-1', '100.1', 'abc', 'Infinity']) expect(resistanceValue(raw)).toBeNull()
     expect(positiveValue('0')).toBeNull()
-    expect(() => branch(initialCircuit(), 'a', 'a', 10, 'r2')).toThrow('different junctions')
+    expect(positiveValue('9')).toBe(9)
   })
 })
