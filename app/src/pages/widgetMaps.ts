@@ -32,6 +32,7 @@ export const HTCS_LESSON_WIDGETS: Record<string, WidgetInfo> = {
 }
 
 export const CODE_WIDGETS: Record<string, WidgetInfo> = {
+  'brain-diagram': { title: 'Brain Diagram', src: '/static/code/widgets/brain-diagram/brain-diagram.html', blurb: 'Rotate a three-dimensional brain to explore its overall shape.' },
   'website-anatomy': { title: 'Website Anatomy: One File, One Tree', src: '/static/code/widgets/website-anatomy/website-anatomy.html', blurb: "Open one HTML file as text and as a page, build its document tree tag by tag, inspect it in DevTools, follow its links to other files, and walk a URL down the site folder." },
   'website-hosting': { title: 'Website Hosting: From Laptop to Link', src: '/static/code/widgets/website-hosting/website-hosting.html', blurb: "Watch a server walk the URL through its folder, see client and server talk, turn a name into a number, copy a file from laptop to GitHub to Firebase, and see why a static site gives everyone the same bytes." },
   'blob-creation': { title: 'Blob Creation (Git-style)', src: '/static/code/widgets/blob-creation/blob-creation.html', blurb: "Hash file contents into a Git blob and see how content, not the filename, determines the object ID." },

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Brain Diagram</title>
+  <link rel="stylesheet" href="../../../math/widgets/shared/styles.css" />
+  <style>
+    html, body { min-height: 100%; }
+    body { background: #f8f9fa; }
+    .brain-page { max-width: 1120px; }
+    .brain-page h1 { margin: .25rem 0 .5rem; }
+    #brain-view { width: 100%; height: min(80vh, 860px); min-height: 420px; position: relative; overflow: hidden; background: #fff; border: 1px solid #e2e6eb; border-radius: 8px; touch-action: none; }
+    #brain-view canvas { display: block; width: 100%; height: 100%; }
+    @media (max-width: 600px) { #brain-view { min-height: 340px; height: 62vh; } }
+  </style>
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three.module.min.js" } }
+  </script>
+</head>
+<body>
+  <main class="container brain-page">
+    <a href="../../../index.html" class="back-link">← Back to Code Widgets</a>
+    <h1>Brain Diagram</h1>
+    <div id="brain-view" aria-label="Rotatable three-dimensional brain model"></div>
+  </main>
+  <script type="module" src="./brain.js?v=anatomical-1"></script>
+</body>
+</html>
