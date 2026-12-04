@@ -3505,6 +3505,15 @@ code:not(pre code) {
   color: var(--hw-secondary-black);
   font-size: var(--step-0);
 }
+.taylor-definition {
+  max-width: 68rem;
+  margin: .85rem auto 0;
+}
+.taylor-definition .xp-equation-strip {
+  justify-content: center;
+  margin-bottom: .75rem;
+}
+.taylor-definition p:last-child { margin-bottom: 0; }
 
 .xp-layout {
   display: grid;
@@ -3569,6 +3578,7 @@ code:not(pre code) {
 .xp-equation-strip .katex { font-size: .96rem; }
 /* Nine-column forms (the log's a·log_b(p(x − h)) + k) need a smaller size to fit the 309px column. */
 .xp-equation-strip--dense .katex { font-size: .82rem; }
+.xp-equation-strip--wrap { display: flex; flex-wrap: wrap; }
 
 /* Parameter colors. One per term: used by the equation chip, the letter
    chip in the row, the slider thumb, and the glyph's curve. */
@@ -3742,6 +3752,14 @@ code:not(pre code) {
 }
 .xp-controls-panel__actions .btn { min-height: 36px; }
 .xp-controls-panel__actions .xp-presets-trigger { flex: 1 1 auto; }
+.taylor-order-input { width: 4.5rem; min-height: 36px; }
+.taylor-order-range-labels {
+  display: flex;
+  justify-content: space-between;
+  color: var(--hw-secondary-black);
+  font-size: .72rem;
+  line-height: 1;
+}
 
 .xp-control__hint {
   margin-bottom: 0;
@@ -3844,8 +3862,10 @@ code:not(pre code) {
   margin: 0 auto;
 }
 
+.xp-graph--selectable { cursor: crosshair; touch-action: pan-y; user-select: none; }
 .xp-graph--pannable { cursor: grab; touch-action: none; user-select: none; }
 .xp-graph--dragging { cursor: grabbing; }
+.xp-graph--selecting, .xp-graph__probe { cursor: ew-resize; }
 
 .xp-graph {
   display: block;
@@ -3893,6 +3913,12 @@ code:not(pre code) {
   stroke-dasharray: 10 10;
 }
 
+.xp-graph__probe-gap {
+  stroke: var(--hw-secondary-blue);
+  stroke-width: 3;
+}
+.xp-graph__probe-handle { fill: var(--hw-secondary-blue); stroke: white; stroke-width: 2; }
+
 .xp-graph__point {
   stroke: white;
   stroke-width: 3;
@@ -3931,6 +3957,8 @@ code:not(pre code) {
   gap: .75rem;
   margin-top: .6rem;
 }
+.taylor-plot-foot { flex-wrap: wrap; }
+.taylor-plot-foot .xp-view-controls { grid-template-columns: auto auto; justify-items: end; }
 
 .xp-legend {
   justify-content: flex-start;
@@ -4066,6 +4094,13 @@ code:not(pre code) {
   overflow-wrap: anywhere;
 }
 .xp-info-row__value .katex { font-size: 1.08em; }
+.taylor-probe-calculation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 .3em;
+}
+.taylor-probe-calculation .tex { max-width: 100%; overflow-x: auto; }
 .xp-hero__lead .katex { font-size: 1em; }
 .xp-legend .katex { font-size: 1em; }
 
