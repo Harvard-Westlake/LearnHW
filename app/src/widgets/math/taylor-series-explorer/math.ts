@@ -1,7 +1,6 @@
-import { curvePath, samplePoints, type Plane, type PlaneConfig } from '../../../utils/plane'
+import { createPlane, curvePath, niceStep, samplePoints, type Plane, type View } from '../../../utils/plane'
 
 type Fraction = { numerator: bigint; denominator: bigint }
-type PlotWindow = Pick<PlaneConfig, 'xMin' | 'xMax' | 'yMin' | 'yMax' | 'xStep' | 'yStep'>
 type ConvergenceInterval = { tex: string; contains: (x: number) => boolean }
 type TestPoint = { x: number; note?: string }
 
@@ -12,18 +11,22 @@ type ExampleConfig = {
   evaluate: (x: number) => number
   center: number
   initialProbe: number
-  view: PlotWindow
+  view: View
   terms: readonly Fraction[]
   convergence: ConvergenceInterval
   testPoints?: readonly TestPoint[]
   factor?: { value: number; tex: string }
   binomialTwiceExponent?: 1 | -1
-  domain?: { contains: (x: number) => boolean; explanation: string }
+  domain?: { contains: (x: number) => boolean; explanation: string; lowerBound?: number }
   discontinuity?: number
   terminates?: boolean
 }
 
 type TaylorExample = ExampleConfig & { coefficients: readonly number[] }
+
+const plotGeometry = { width: 760, height: 520, margin: { top: 18, right: 18, bottom: 36, left: 42 } }
+const { width, height, margin } = plotGeometry
+const plotAspectRatio = (width - margin.left - margin.right) / (height - margin.top - margin.bottom)
 
 export const fullPolynomialOrder = 12
 const maxOrder = 50
@@ -50,8 +53,15 @@ function binomialTerms(twiceExponent: 1 | -1) {
 }
 
 function createExample(config: ExampleConfig): TaylorExample {
+  const { xMin, xMax, yMin, yMax } = config.view
+  const xSpan = xMax - xMin
+  const ySpan = yMax - yMin
+  // Expand the shorter axis to keep the full preset window at equal unit scales.
+  const xPadding = Math.max(0, (ySpan * plotAspectRatio - xSpan) / 2)
+  const yPadding = Math.max(0, (xSpan / plotAspectRatio - ySpan) / 2)
   return {
     ...config,
+    view: { xMin: xMin - xPadding, xMax: xMax + xPadding, yMin: yMin - yPadding, yMax: yMax + yPadding },
     coefficients: config.terms.map(({ numerator, denominator }) => (
       (config.factor?.value ?? 1) * Number(numerator) / Number(denominator)
     )),
@@ -79,7 +89,7 @@ export const TAYLOR_EXAMPLES = [
   createExample({
     id: 'shifted-exponential', label: 'Exponential · eˣ at 1', functionTex: 'e^x',
     evaluate: Math.exp, center: 1, initialProbe: 2,
-    view: { xMin: -2, xMax: 4, yMin: -2, yMax: 10, yStep: 2 },
+    view: { xMin: -2, xMax: 4, yMin: -2, yMax: 10 },
     terms: exponentialTerms, factor: { value: Math.E, tex: 'e' },
     convergence: allReal,
   }),
@@ -98,7 +108,7 @@ export const TAYLOR_EXAMPLES = [
   createExample({
     id: 'geometric', label: 'Geometric · 1/(1 − x)', functionTex: '\\frac{1}{1-x}',
     evaluate: x => 1 / (1 - x), center: 0, initialProbe: 0.5,
-    view: { xMin: -2, xMax: 2, yMin: -6, yMax: 6, yStep: 2 },
+    view: { xMin: -2, xMax: 2, yMin: -6, yMax: 6 },
     terms: factorials.map(() => fraction(1)), discontinuity: 1,
     domain: { contains: x => x !== 1, explanation: 'At x = 1, the denominator 1 − x is zero.' },
     convergence: openInterval,
@@ -108,7 +118,7 @@ export const TAYLOR_EXAMPLES = [
     id: 'logarithmic', label: 'Logarithmic · ln(1 + x)', functionTex: '\\ln(1+x)',
     evaluate: Math.log1p, center: 0, initialProbe: 0.5, view: logarithmicView,
     terms: factorials.map((_, order) => order === 0 ? fraction(0) : fraction(order % 2 ? 1 : -1, order)),
-    domain: { contains: positiveBase, explanation: 'The logarithm requires 1 + x to be positive.' },
+    domain: { contains: positiveBase, explanation: 'The logarithm requires 1 + x to be positive.', lowerBound: -1 },
     convergence: rightClosedInterval,
     testPoints: [
       { x: -1, note: 'At x = −1, the terms form the negative harmonic series, which diverges.' },
@@ -132,7 +142,7 @@ export const TAYLOR_EXAMPLES = [
     id: 'binomial-square-root', label: 'Binomial · √(1 + x)', functionTex: '\\sqrt{1+x}',
     evaluate: x => Math.sqrt(1 + x), center: 0, initialProbe: 0.5,
     view: { ...logarithmicView, yMin: -1 }, ...binomialTerms(1),
-    domain: { contains: x => x >= -1, explanation: 'The square root requires 1 + x to be zero or positive.' },
+    domain: { contains: x => x >= -1, explanation: 'The square root requires 1 + x to be zero or positive.', lowerBound: -1 },
     convergence: closedInterval,
     testPoints: [
       { x: -1, note: 'The series converges to 0 at the left endpoint.' },
@@ -144,7 +154,7 @@ export const TAYLOR_EXAMPLES = [
     id: 'binomial-reciprocal-root', label: 'Binomial · 1/√(1 + x)', functionTex: '\\frac{1}{\\sqrt{1+x}}',
     evaluate: x => 1 / Math.sqrt(1 + x), center: 0, initialProbe: 0.5,
     view: { ...logarithmicView, yMin: -1, yMax: 4 }, ...binomialTerms(-1),
-    domain: { contains: positiveBase, explanation: 'The square root in the denominator requires 1 + x to be positive.' },
+    domain: { contains: positiveBase, explanation: 'The square root in the denominator requires 1 + x to be positive.', lowerBound: -1 },
     convergence: rightClosedInterval,
     testPoints: [
       { x: -1, note: 'At x = −1, the series diverges and its partial sums grow without bound.' },
@@ -161,9 +171,19 @@ export const TAYLOR_EXAMPLES = [
   }),
 ] as const
 
+export function createTaylorPlane(view: View): Plane {
+  const xSpan = view.xMax - view.xMin
+  const ySpan = view.yMax - view.yMin
+  const xStep = niceStep(xSpan)
+  const equalScale = Math.abs(xSpan / ySpan - plotAspectRatio) < 1e-9
+  return createPlane({ ...plotGeometry, ...view, xStep, yStep: equalScale ? xStep : niceStep(ySpan) })
+}
+
 export function taylorFunctionPath(example: TaylorExample, plane: Plane): string {
-  const points = samplePoints(plane, x => example.domain?.contains(x) === false ? NaN : example.evaluate(x))
-  const { discontinuity } = example
+  const { domain, discontinuity } = example
+  const xMin = Math.max(plane.xMin, domain?.lowerBound ?? plane.xMin)
+  if (xMin > plane.xMax) return ''
+  const points = samplePoints({ ...plane, xMin }, x => domain?.contains(x) === false ? NaN : example.evaluate(x))
   if (discontinuity === undefined) return curvePath(points, plane)
   return [
     curvePath(points.filter(({ x }) => x < discontinuity), plane),

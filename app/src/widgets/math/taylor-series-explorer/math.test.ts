@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { createPlane } from '../../../utils/plane'
-import { evaluateTaylorPolynomial, EXPONENTIAL_EXAMPLE, geometricSeriesBehavior, TAYLOR_EXAMPLES, taylorAbsoluteError, taylorFunctionPath, taylorTermTex } from './math'
+import { panView, zoomView } from '../../../utils/plane'
+import { createTaylorPlane, evaluateTaylorPolynomial, EXPONENTIAL_EXAMPLE, geometricSeriesBehavior, TAYLOR_EXAMPLES, taylorAbsoluteError, taylorFunctionPath, taylorTermTex } from './math'
 
 describe('exponential Taylor example', () => {
   const { center, coefficients, evaluate, initialProbe } = EXPONENTIAL_EXAMPLE
@@ -135,13 +135,59 @@ describe('Taylor example presets', () => {
 
   it('draws the two geometric branches as separate subpaths', () => {
     const example = TAYLOR_EXAMPLES.find(preset => preset.id === 'geometric')!
-    const plane = createPlane({
-      ...example.view,
-      width: 760,
-      height: 520,
-      margin: { top: 18, right: 18, bottom: 36, left: 42 },
-    })
+    const plane = createTaylorPlane(example.view)
     expect(taylorFunctionPath(example, plane).match(/M /g)).toHaveLength(2)
+  })
+})
+
+describe('Taylor graphs', () => {
+  it.each(TAYLOR_EXAMPLES)('$label has equal axis scales by default and through ordinary navigation', ({ view }) => {
+    const zoomed = zoomView(view, 1.25, { x: 0.5, y: 1 })
+    for (const window of [view, zoomed, panView(zoomed, 0.75, -0.5)]) {
+      const plane = createTaylorPlane(window)
+      expect(plane.mapX(1) - plane.mapX(0)).toBeCloseTo(plane.mapY(0) - plane.mapY(1), 10)
+      expect(plane.xStep).toBe(plane.yStep)
+    }
+  })
+
+  it.each(['x', 'y'] as const)('still supports zooming only the %s axis', axis => {
+    const { view } = EXPONENTIAL_EXAMPLE
+    const zoomed = zoomView(view, 1.25, { x: 0, y: 0 }, axis)
+    const xFactor = (zoomed.xMax - zoomed.xMin) / (view.xMax - view.xMin)
+    const yFactor = (zoomed.yMax - zoomed.yMin) / (view.yMax - view.yMin)
+    expect([xFactor, yFactor]).toEqual(axis === 'x' ? [1.25, 1] : [1, 1.25])
+  })
+
+  it.each([
+    ['exponential', 'e^x', 0, 1],
+    ['shifted-exponential', 'e^x', 1, Math.E],
+    ['sine', '\\sin x', Math.PI / 2, 1],
+    ['cosine', '\\cos x', Math.PI, -1],
+    ['geometric', '\\frac{1}{1-x}', 0.5, 2],
+    ['geometric', '\\frac{1}{1-x}', 1.5, -2],
+    ['logarithmic', '\\ln(1+x)', 1, Math.LN2],
+    ['arctangent', '\\arctan x', 1, Math.PI / 4],
+    ['binomial-square-root', '\\sqrt{1+x}', 3, 2],
+    ['binomial-reciprocal-root', '\\frac{1}{\\sqrt{1+x}}', 3, 0.5],
+    ['polynomial', '1+x+x^2', 0.69, 2.1661],
+    ['polynomial', '1+x+x^2', -0.5, 0.75],
+  ] as const)('plots %s, %s, at x = %s, y = %s', (id, equation, x, y) => {
+    const example = TAYLOR_EXAMPLES.find(example => example.id === id)!
+    const plane = createTaylorPlane({ xMin: x - 0.5, xMax: x + 0.5, yMin: y - 2, yMax: y + 2 })
+    expect(example.functionTex).toBe(equation)
+    expect(example.evaluate(x)).toBeCloseTo(y, 12)
+    const coordinate = ' ' + plane.mapX(x).toFixed(2) + ' ' + plane.mapY(y).toFixed(2)
+    expect(taylorFunctionPath(example, plane)).toContain(coordinate)
+    if (example.terminates) {
+      expect(evaluateTaylorPolynomial(x, example.center, example.coefficients, 2)).toBeCloseTo(y, 12)
+    }
+  })
+
+  it('starts the square-root curve at the included domain endpoint', () => {
+    const example = TAYLOR_EXAMPLES.find(example => example.id === 'binomial-square-root')!
+    const plane = createTaylorPlane(example.view)
+    const endpoint = 'M ' + plane.mapX(-1).toFixed(2) + ' ' + plane.mapY(0).toFixed(2)
+    expect(taylorFunctionPath(example, plane).startsWith(endpoint)).toBe(true)
   })
 })
 

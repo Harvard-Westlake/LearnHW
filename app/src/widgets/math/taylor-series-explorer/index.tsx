@@ -2,10 +2,9 @@ import { useCallback, useMemo, useState } from 'react'
 import { CoordinatePlane, Legend, PlotFrame } from '../../../components/explorer'
 import { Tex } from '../../../components/tex'
 import { clamp, roundTo } from '../../../utils/format'
-import { createPlane, curvePath, inPlane, panView, sameView, samplePoints, viewPlane, zoomView, type Point, type ZoomAxis } from '../../../utils/plane'
-import { evaluateTaylorPolynomial, EXPONENTIAL_EXAMPLE, fullPolynomialOrder, geometricSeriesBehavior, TAYLOR_EXAMPLES, taylorAbsoluteError, taylorFunctionPath, taylorTermTex } from './math'
+import { curvePath, inPlane, panView, sameView, samplePoints, zoomView, type Point, type ZoomAxis } from '../../../utils/plane'
+import { createTaylorPlane, evaluateTaylorPolynomial, EXPONENTIAL_EXAMPLE, fullPolynomialOrder, geometricSeriesBehavior, TAYLOR_EXAMPLES, taylorAbsoluteError, taylorFunctionPath, taylorTermTex } from './math'
 
-const plotGeometry = { width: 760, height: 520, margin: { top: 18, right: 18, bottom: 36, left: 42 } }
 const zoomStep = 1.25
 
 const termDescriptions = [
@@ -59,9 +58,9 @@ export default function TaylorSeriesExplorer() {
   const canCompareCenters = example.evaluate === Math.exp
   const viewMoved = !sameView(view, defaultView)
   const { plane, functionPath } = useMemo(() => {
-    const plane = viewMoved ? viewPlane(plotGeometry, view) : createPlane({ ...plotGeometry, ...defaultView })
+    const plane = createTaylorPlane(view)
     return { plane, functionPath: taylorFunctionPath(example, plane) }
-  }, [defaultView, example, view, viewMoved])
+  }, [example, view])
   const centerX = plane.mapX(center)
   const polynomialPath = useMemo(
     () => curvePath(samplePoints(plane, x => evaluateTaylorPolynomial(x, center, coefficients, order)), plane),
