@@ -209,11 +209,13 @@ export default function MoleculeBuilder() {
       </header>
 
       <div className="mb-sidebar">
-      <aside className="panel mb-guide">
-        <h2 className="h5">How to build</h2>
-        <ol><li>Drag an element from the table into the workspace, or tap it to add it near the center.</li><li>Drag one atom onto another to bond them, or drag an open node to another atom. You can also tap a node then an atom. Repeat a node connection for a double or triple covalent bond.</li><li>Select an atom to remove it or its whole molecule. Select a bond and use Unbond to remove that connection while keeping both atoms.</li></ol>
-        <div className="mb-legend"><span className="mb-legend-line" /> Covalent bond</div>
-        <div className="mb-legend"><span className="mb-legend-line mb-legend-line--ionic" /> Ionic connection with charge markers</div>
+      <aside className="panel mb-guide" aria-label="How to build instructions">
+        <details className="mb-guide-details">
+          <summary>How to build</summary>
+          <ol><li>Drag an element from the table into the workspace, or tap it to add it near the center.</li><li>Drag one atom onto another to bond them, or drag an open node to another atom. You can also tap a node then an atom. Repeat a node connection for a double or triple covalent bond.</li><li>Select an atom to remove it or its whole molecule. Select a bond and use Unbond to remove that connection while keeping both atoms.</li></ol>
+          <div className="mb-legend"><span className="mb-legend-line" /> Covalent bond</div>
+          <div className="mb-legend"><span className="mb-legend-line mb-legend-line--ionic" /> Ionic connection with charge markers</div>
+        </details>
       </aside>
       <aside className="panel mb-selection" aria-label="Selection">
         <h2 className="h5">Selection</h2>
