@@ -186,13 +186,13 @@ export default function MoleculeBuilder() {
     setNotice('Molecule removed. Other models remain in the workspace.')
   }
 
-  function removeBond() {
+  function unbond() {
     if (selected?.type !== 'bond') return
     const id = selected.id
     setWorkspace(current => ({ ...current, bonds: current.bonds.filter(bond => bond.id !== id) }))
     setSelected(null)
     setPendingBond(null)
-    setNotice('Bond removed. Your workspace saves automatically.')
+    setNotice('Bond removed. Both atoms remain in the workspace.')
   }
 
   const selectedAtom = selected?.type === 'atom' ? workspace.atoms.find(atom => atom.id === selected.id) : null
@@ -211,7 +211,7 @@ export default function MoleculeBuilder() {
       <div className="mb-sidebar">
       <aside className="panel mb-guide">
         <h2 className="h5">How to build</h2>
-        <ol><li>Drag an element from the table into the workspace, or tap it to add it near the center.</li><li>Drag one atom onto another to bond them, or drag an open node to another atom. You can also tap a node then an atom. Repeat a node connection for a double or triple covalent bond.</li><li>Select an atom to remove it or its whole molecule. Select a bond to remove that bond.</li></ol>
+        <ol><li>Drag an element from the table into the workspace, or tap it to add it near the center.</li><li>Drag one atom onto another to bond them, or drag an open node to another atom. You can also tap a node then an atom. Repeat a node connection for a double or triple covalent bond.</li><li>Select an atom to remove it or its whole molecule. Select a bond and use Unbond to remove that connection while keeping both atoms.</li></ol>
         <div className="mb-legend"><span className="mb-legend-line" /> Covalent bond</div>
         <div className="mb-legend"><span className="mb-legend-line mb-legend-line--ionic" /> Ionic connection with charge markers</div>
       </aside>
@@ -221,7 +221,6 @@ export default function MoleculeBuilder() {
           <ElementTileContent item={element(selectedAtom.symbol)} />
         </div> : selectedBond ? <>
           <p>{selectedBond.kind === 'ionic' ? 'Ionic connection' : `${selectedBond.order === 1 ? 'Single' : selectedBond.order === 2 ? 'Double' : 'Triple'} covalent bond`}</p>
-          <button type="button" className="btn btn--outline btn--sm" onClick={removeBond}>Remove bond</button>
         </> : <p>Select an atom or bond to inspect it.</p>}
       </aside>
       </div>
@@ -240,10 +239,12 @@ export default function MoleculeBuilder() {
 
       <section className="panel mb-workspace-panel" aria-label="Molecule workspace">
         <div className="mb-panel-heading mb-workspace-top">
-          <div><h2 className="h5">Workspace</h2><p className="muted">Drag an atom to move its connected model.</p></div>
+          <div><h2 className="h5">Workspace</h2><p className="muted">Drag an atom to move its model. Select a bond to unbond its atoms.</p></div>
           <div className="mb-actions">
-            <button type="button" className="btn btn--outline btn--sm" disabled={!selectedAtom} onClick={removeAtom}>Remove atom</button>
-            <button type="button" className="btn btn--outline btn--sm" disabled={!selectedAtom} onClick={removeSelectedMolecule}>Remove molecule</button>
+            {selectedBond ? <button type="button" className="btn btn--outline btn--sm" onClick={unbond}>Unbond</button> : <>
+              <button type="button" className="btn btn--outline btn--sm" disabled={!selectedAtom} onClick={removeAtom}>Remove atom</button>
+              <button type="button" className="btn btn--outline btn--sm" disabled={!selectedAtom} onClick={removeSelectedMolecule}>Remove molecule</button>
+            </>}
             <button type="button" className="btn btn--ghost btn--sm" disabled={!workspace.atoms.length} onClick={() => { if (window.confirm('Clear every model from this workspace?')) { setWorkspace({ atoms: [], bonds: [] }); setSelected(null); setNotice('Workspace cleared.') } }}>Clear all</button>
           </div>
         </div>
