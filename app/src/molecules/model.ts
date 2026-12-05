@@ -75,7 +75,7 @@ export const usedCapacity = (atomId: string, bonds: Bond[]) => bonds.reduce(
   (sum, bond) => sum + (bond.a === atomId || bond.b === atomId ? bond.kind === 'ionic' ? 1 : bond.order : 0), 0,
 )
 
-export function connectionKind(a: Atom, b: Atom): Bond['kind'] | null {
+export function connectionKind(a: Pick<Atom, 'symbol'>, b: Pick<Atom, 'symbol'>): Bond['kind'] | null {
   const ea = element(a.symbol), eb = element(b.symbol)
   if (!ea.capacity || !eb.capacity) return null
   if (isMetal(a.symbol) && (eb.charge ?? 0) < 0) return 'ionic'

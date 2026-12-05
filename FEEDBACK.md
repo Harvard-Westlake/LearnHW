@@ -1,4 +1,0 @@
-I really enjoyed playing around with the elements in the widget overall. I think it is very interesting and fun, and I am sure it would be even more fun if I had more prior knowledge about which elemenets can interact with each other because I often found myself in a situation where nothing would interact when I pushed them together, but I understand that that is simply how it works in the world. 
-
-An interesting tocuh to solve the problem listed above would be to light up the elements in the periodic table that can interact with the selected element. Since there is already a selected element functionality, I think this would be fairly easy to implement and make the overall experience a little more fast-pased and flow better.
-

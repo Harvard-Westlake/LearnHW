@@ -21,6 +21,7 @@
 .mb-element .mb-element-number { left: 3px; }
 .mb-element .mb-element-mass { right: 3px; }
 .mb-element--metal { border-left: 4px solid var(--hw-brand-gold); }
+.mb-element--compatible { background: #fff1cc; border-color: #a86a00; box-shadow: inset 0 0 0 2px #a86a00; }
 .mb-element--selected { width: 128px; height: 118px; padding-top: 1.5rem; cursor: default; }
 .mb-element--selected .mb-element-symbol { font-size: 2.4rem; }
 .mb-element--selected .mb-element-name { font-size: .9rem; letter-spacing: normal; }
@@ -71,4 +72,5 @@
 .mb-divider { border-top: 1px solid var(--hw-border); margin: 1rem 0; }
 .mb-selection .h5 { margin-bottom: .7rem; }
 .mb-selection p, .mb-guide p { font-size: .95rem; }
+.mb-selection .mb-compatibility-note { margin: .8rem 0 0; color: var(--hw-secondary-black); font-size: .85rem; line-height: 1.35; }
 @media (max-width: 720px) { .mb-layout { display: flex; flex-direction: column; padding: .75rem; } .mb-layout > * { width: 100%; } .mb-sidebar, .mb-main { width: 100%; } .mb-canvas { min-height: 300px; } }

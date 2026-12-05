@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type DragEvent, type PointerEvent } from 'react'
 import { useLocation } from 'react-router-dom'
-import { ELEMENTS, components, connect, connectOverlappingAtoms, element, formula, ionicCharge, isMetal, knownCompound, removeMolecule, restoreWorkspace, usedCapacity, type Atom, type Bond, type Element, type Workspace } from './model'
+import { ELEMENTS, components, connect, connectOverlappingAtoms, connectionKind, element, formula, ionicCharge, isMetal, knownCompound, removeMolecule, restoreWorkspace, usedCapacity, type Atom, type Bond, type Element, type Workspace } from './model'
 import './molecules.css'
 
 const STORAGE_KEY = 'learnhwmolecules.workspace.v1'
@@ -197,6 +197,8 @@ export default function MoleculeBuilder() {
 
   const selectedAtom = selected?.type === 'atom' ? workspace.atoms.find(atom => atom.id === selected.id) : null
   const selectedBond = selected?.type === 'bond' ? workspace.bonds.find(bond => bond.id === selected.id) : null
+  const hasOpenBond = !!selectedAtom && usedCapacity(selectedAtom.id, workspace.bonds) < element(selectedAtom.symbol).capacity
+  const compatibleSymbols = new Set(hasOpenBond && selectedAtom ? ELEMENTS.filter(item => connectionKind(selectedAtom, item)).map(item => item.symbol) : [])
   const groups = components(workspace)
 
   return <main className="page mb-page">
@@ -224,6 +226,7 @@ export default function MoleculeBuilder() {
         </div> : selectedBond ? <>
           <p>{selectedBond.kind === 'ionic' ? 'Ionic connection' : `${selectedBond.order === 1 ? 'Single' : selectedBond.order === 2 ? 'Double' : 'Triple'} covalent bond`}</p>
         </> : <p>Select an atom or bond to inspect it.</p>}
+        {selectedAtom && <p className="mb-compatibility-note">{hasOpenBond ? 'Highlighted elements can bond with this atom in this builder.' : 'This atom has no open bond positions in this builder.'}</p>}
       </aside>
       </div>
 
@@ -231,10 +234,13 @@ export default function MoleculeBuilder() {
       <aside className="panel mb-palette" aria-label="Element palette">
         <div className="mb-table-scroll">
         <div className="mb-elements">
-          {ELEMENTS.map(item => <button key={item.symbol} type="button" className={`mb-element ${isMetal(item.symbol) ? 'mb-element--metal' : ''}`} style={{ gridColumn: TABLE_COLUMNS[item.atomicNumber - 1], gridRow: item.atomicNumber <= 2 ? 1 : item.atomicNumber <= 10 ? 2 : item.atomicNumber <= 18 ? 3 : item.atomicNumber <= 36 ? 4 : 5 }} draggable onDragStart={event => event.dataTransfer.setData('text/element', item.symbol)} onClick={() => addAtom(item.symbol)} title={`Add ${item.name}, atomic number ${item.atomicNumber}${item.atomicMass === '—' ? ', no standard atomic weight' : `, atomic weight ${item.atomicMass}`}`}>
-            <span className="mb-element-number">{item.atomicNumber}</span>
-            <strong className="mb-element-symbol">{item.symbol}</strong>
-          </button>)}
+          {ELEMENTS.map(item => {
+            const compatible = compatibleSymbols.has(item.symbol)
+            return <button key={item.symbol} type="button" className={`mb-element ${isMetal(item.symbol) ? 'mb-element--metal' : ''} ${compatible ? 'mb-element--compatible' : ''}`} style={{ gridColumn: TABLE_COLUMNS[item.atomicNumber - 1], gridRow: item.atomicNumber <= 2 ? 1 : item.atomicNumber <= 10 ? 2 : item.atomicNumber <= 18 ? 3 : item.atomicNumber <= 36 ? 4 : 5 }} draggable onDragStart={event => event.dataTransfer.setData('text/element', item.symbol)} onClick={() => addAtom(item.symbol)} title={`Add ${item.name}, atomic number ${item.atomicNumber}${item.atomicMass === '—' ? ', no standard atomic weight' : `, atomic weight ${item.atomicMass}`}${compatible ? '; can bond with selected atom in this builder' : ''}`} aria-label={`Add ${item.name}, atomic number ${item.atomicNumber}${compatible ? ', can bond with selected atom in this builder' : ''}`}>
+              <span className="mb-element-number">{item.atomicNumber}</span>
+              <strong className="mb-element-symbol">{item.symbol}</strong>
+            </button>
+          })}
         </div>
         </div>
       </aside>
