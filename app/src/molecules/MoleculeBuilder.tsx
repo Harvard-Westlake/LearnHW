@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type DragEvent, type PointerEvent } from 'react'
 import { useLocation } from 'react-router-dom'
-import { ELEMENTS, components, connect, connectOverlappingAtoms, element, formula, ionicCharge, isMetal, knownCompound, removeMolecule, restoreWorkspace, usedCapacity, type Atom, type Bond, type Element, type Workspace } from './model'
+import { ELEMENTS, components, connect, connectOverlappingAtoms, connectionKind, element, formula, ionicCharge, isMetal, knownCompound, removeMolecule, restoreWorkspace, usedCapacity, type Atom, type Bond, type Element, type Workspace } from './model'
 import './molecules.css'
 
 const STORAGE_KEY = 'learnhwmolecules.workspace.v1'
@@ -186,17 +186,19 @@ export default function MoleculeBuilder() {
     setNotice('Molecule removed. Other models remain in the workspace.')
   }
 
-  function removeBond() {
+  function unbond() {
     if (selected?.type !== 'bond') return
     const id = selected.id
     setWorkspace(current => ({ ...current, bonds: current.bonds.filter(bond => bond.id !== id) }))
     setSelected(null)
     setPendingBond(null)
-    setNotice('Bond removed. Your workspace saves automatically.')
+    setNotice('Bond removed. Both atoms remain in the workspace.')
   }
 
   const selectedAtom = selected?.type === 'atom' ? workspace.atoms.find(atom => atom.id === selected.id) : null
   const selectedBond = selected?.type === 'bond' ? workspace.bonds.find(bond => bond.id === selected.id) : null
+  const hasOpenBond = !!selectedAtom && usedCapacity(selectedAtom.id, workspace.bonds) < element(selectedAtom.symbol).capacity
+  const compatibleSymbols = new Set(hasOpenBond && selectedAtom ? ELEMENTS.filter(item => connectionKind(selectedAtom, item)).map(item => item.symbol) : [])
   const groups = components(workspace)
 
   return <main className="page mb-page">
@@ -209,11 +211,13 @@ export default function MoleculeBuilder() {
       </header>
 
       <div className="mb-sidebar">
-      <aside className="panel mb-guide">
-        <h2 className="h5">How to build</h2>
-        <ol><li>Drag an element from the table into the workspace, or tap it to add it near the center.</li><li>Drag one atom onto another to bond them, or drag an open node to another atom. You can also tap a node then an atom. Repeat a node connection for a double or triple covalent bond.</li><li>Select an atom to remove it or its whole molecule. Select a bond to remove that bond.</li></ol>
-        <div className="mb-legend"><span className="mb-legend-line" /> Covalent bond</div>
-        <div className="mb-legend"><span className="mb-legend-line mb-legend-line--ionic" /> Ionic connection with charge markers</div>
+      <aside className="panel mb-guide" aria-label="How to build instructions">
+        <details className="mb-guide-details">
+          <summary>How to build</summary>
+          <ol><li>Drag an element from the table into the workspace, or tap it to add it near the center.</li><li>Drag one atom onto another to bond them, or drag an open node to another atom. You can also tap a node then an atom. Repeat a node connection for a double or triple covalent bond.</li><li>Select an atom to remove it or its whole molecule. Select a bond and use Unbond to remove that connection while keeping both atoms.</li></ol>
+          <div className="mb-legend"><span className="mb-legend-line" /> Covalent bond</div>
+          <div className="mb-legend"><span className="mb-legend-line mb-legend-line--ionic" /> Ionic connection with charge markers</div>
+        </details>
       </aside>
       <aside className="panel mb-selection" aria-label="Selection">
         <h2 className="h5">Selection</h2>
@@ -221,8 +225,8 @@ export default function MoleculeBuilder() {
           <ElementTileContent item={element(selectedAtom.symbol)} />
         </div> : selectedBond ? <>
           <p>{selectedBond.kind === 'ionic' ? 'Ionic connection' : `${selectedBond.order === 1 ? 'Single' : selectedBond.order === 2 ? 'Double' : 'Triple'} covalent bond`}</p>
-          <button type="button" className="btn btn--outline btn--sm" onClick={removeBond}>Remove bond</button>
         </> : <p>Select an atom or bond to inspect it.</p>}
+        {selectedAtom && <p className="mb-compatibility-note">{hasOpenBond ? 'Highlighted elements can bond with this atom in this builder.' : 'This atom has no open bond positions in this builder.'}</p>}
       </aside>
       </div>
 
@@ -230,20 +234,25 @@ export default function MoleculeBuilder() {
       <aside className="panel mb-palette" aria-label="Element palette">
         <div className="mb-table-scroll">
         <div className="mb-elements">
-          {ELEMENTS.map(item => <button key={item.symbol} type="button" className={`mb-element ${isMetal(item.symbol) ? 'mb-element--metal' : ''}`} style={{ gridColumn: TABLE_COLUMNS[item.atomicNumber - 1], gridRow: item.atomicNumber <= 2 ? 1 : item.atomicNumber <= 10 ? 2 : item.atomicNumber <= 18 ? 3 : item.atomicNumber <= 36 ? 4 : 5 }} draggable onDragStart={event => event.dataTransfer.setData('text/element', item.symbol)} onClick={() => addAtom(item.symbol)} title={`Add ${item.name}, atomic number ${item.atomicNumber}${item.atomicMass === '—' ? ', no standard atomic weight' : `, atomic weight ${item.atomicMass}`}`}>
-            <span className="mb-element-number">{item.atomicNumber}</span>
-            <strong className="mb-element-symbol">{item.symbol}</strong>
-          </button>)}
+          {ELEMENTS.map(item => {
+            const compatible = compatibleSymbols.has(item.symbol)
+            return <button key={item.symbol} type="button" className={`mb-element ${isMetal(item.symbol) ? 'mb-element--metal' : ''} ${compatible ? 'mb-element--compatible' : ''}`} style={{ gridColumn: TABLE_COLUMNS[item.atomicNumber - 1], gridRow: item.atomicNumber <= 2 ? 1 : item.atomicNumber <= 10 ? 2 : item.atomicNumber <= 18 ? 3 : item.atomicNumber <= 36 ? 4 : 5 }} draggable onDragStart={event => event.dataTransfer.setData('text/element', item.symbol)} onClick={() => addAtom(item.symbol)} title={`Add ${item.name}, atomic number ${item.atomicNumber}${item.atomicMass === '—' ? ', no standard atomic weight' : `, atomic weight ${item.atomicMass}`}${compatible ? '; can bond with selected atom in this builder' : ''}`} aria-label={`Add ${item.name}, atomic number ${item.atomicNumber}${compatible ? ', can bond with selected atom in this builder' : ''}`}>
+              <span className="mb-element-number">{item.atomicNumber}</span>
+              <strong className="mb-element-symbol">{item.symbol}</strong>
+            </button>
+          })}
         </div>
         </div>
       </aside>
 
       <section className="panel mb-workspace-panel" aria-label="Molecule workspace">
         <div className="mb-panel-heading mb-workspace-top">
-          <div><h2 className="h5">Workspace</h2><p className="muted">Drag an atom to move its connected model.</p></div>
+          <div><h2 className="h5">Workspace</h2><p className="muted">Drag an atom to move its model. Select a bond to unbond its atoms.</p></div>
           <div className="mb-actions">
-            <button type="button" className="btn btn--outline btn--sm" disabled={!selectedAtom} onClick={removeAtom}>Remove atom</button>
-            <button type="button" className="btn btn--outline btn--sm" disabled={!selectedAtom} onClick={removeSelectedMolecule}>Remove molecule</button>
+            {selectedBond ? <button type="button" className="btn btn--outline btn--sm" onClick={unbond}>Unbond</button> : <>
+              <button type="button" className="btn btn--outline btn--sm" disabled={!selectedAtom} onClick={removeAtom}>Remove atom</button>
+              <button type="button" className="btn btn--outline btn--sm" disabled={!selectedAtom} onClick={removeSelectedMolecule}>Remove molecule</button>
+            </>}
             <button type="button" className="btn btn--ghost btn--sm" disabled={!workspace.atoms.length} onClick={() => { if (window.confirm('Clear every model from this workspace?')) { setWorkspace({ atoms: [], bonds: [] }); setSelected(null); setNotice('Workspace cleared.') } }}>Clear all</button>
           </div>
         </div>
