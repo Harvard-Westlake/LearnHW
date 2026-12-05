@@ -8,6 +8,11 @@ export default function Chem() {
 
         <h2 className="h5 eyebrow" style={{ marginTop: '2rem' }}>Interactive Tools</h2>
         <div className="widgets-grid">
+          <Link className="widget-card" to="/chem/molecule-builder">
+            <div className="title-row"><h3>Molecule Builder</h3></div>
+            <p>Assemble atoms, explore bonds, and watch formulas take shape.</p>
+            <span className="button">Open</span>
+          </Link>
           <Link className="widget-card" to="/chem/crystallization">
             <div className="title-row">
               <h3>Crystallization Explorer</h3>
