@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BOARD_HEIGHT, BOARD_WIDTH, anchorAt, drawWire, initialCircuit, layout, measure, nearestWire, parts, place, position, positiveValue, reductions, relocate, remove, resistanceValue, wireSites, type Circuit, type Edge, type Point, type Resistor } from './model'
+import { BOARD_HEIGHT, BOARD_WIDTH, addResistor, anchorAt, diagnose, drawWire, initialCircuit, layout, measure, nearestWire, parts, place, position, positiveValue, reductions, relocate, remove, resistanceValue, wireSites, type Circuit, type Edge, type Point, type Resistor } from './model'
 
 function raw(nodes: string[], resistorEdges: [string, string, number][], wires: [string, string][] = []): Circuit {
   const points = nodes.map((id, i) => ({ id, x: 80 + i * 120, y: 100 }))
@@ -205,5 +205,74 @@ describe('manual removal, movement, and fixed bounds', () => {
     for (const raw of ['', ' ', '-1', '100.1', 'abc', 'Infinity']) expect(resistanceValue(raw)).toBeNull()
     expect(positiveValue('0')).toBeNull()
     expect(positiveValue('9')).toBe(9)
+  })
+})
+
+
+describe('free resistor placement and visible diagnostics', () => {
+  it('places a new resistor on an empty area without adding wires or current', () => {
+    const c = initialCircuit()
+    const next = addResistor(c, { x: 500, y: 320 }, 22, 'r2')
+    expect(parts(next)).toHaveLength(2)
+    expect(position(parts(next).find(r => r.id === 'r2')!)).toMatchObject({ x: 500, y: 320 })
+    expect(next.edges.filter(e => e.kind === 'wire')).toEqual([])
+    expect(measure(next, 9).current).toBe(0)
+    expect(diagnose(next).openNodes.size).toBe(6)
+    expect(parts(c)).toHaveLength(1)
+  })
+  it('conducts through a freely placed resistor only after manual connection', () => {
+    let c = addResistor(initialCircuit(), { x: 500, y: 320 }, 22, 'r2')
+    for (const [a, b] of [
+      [{ x: 80, y: 240 }, { x: 300, y: 240 }],
+      [{ x: 300, y: 240 }, { x: 460, y: 320 }],
+      [{ x: 540, y: 320 }, { x: 620, y: 440 }],
+      [{ x: 620, y: 440 }, { x: 80, y: 320 }],
+    ]) c = drawWire(c, a, b)
+    expect(measure(c, 9).resistance).toBeCloseTo(22)
+    expect(measure(c, 9).components.find(r => r.id === 'r2')!.current).toBeCloseTo(9 / 22)
+    expect(diagnose(c).openNodes).toEqual(new Set(['a', 'b']))
+  })
+  it('rejects out-of-bounds, overlapping, invalid-value and over-capacity placements', () => {
+    const c = initialCircuit()
+    expect(() => addResistor(c, { x: 880, y: 200 }, 22, 'r2')).toThrow('inside')
+    expect(() => addResistor(c, { x: 360, y: 100 }, 22, 'r2')).toThrow('open position')
+    expect(() => addResistor(c, { x: 500, y: 320 }, 101, 'r2')).toThrow('0 to 100')
+    let full = c
+    for (const [i, point] of [{ x: 540, y: 100 }, { x: 720, y: 100 }, { x: 360, y: 300 }, { x: 540, y: 300 }].entries()) full = addResistor(full, point, 10, `r${i + 2}`)
+    expect(() => addResistor(full, { x: 720, y: 300 }, 10, 'r6')).toThrow('five')
+  })
+  it('marks unconnected battery and resistor terminals, and clears them when wired', () => {
+    expect(diagnose(initialCircuit()).openNodes).toEqual(new Set(['p', 'n', 'a', 'b']))
+    expect(diagnose(ring()).openNodes.size).toBe(0)
+    const c = ring(), wire = c.edges.find(e => e.kind === 'wire')!
+    expect(diagnose(remove(c, wire.id)).openNodes.size).toBeGreaterThan(0)
+  })
+  it('finds a real zero-resistance path and excludes positive-value resistors', () => {
+    let c = ring()
+    c = drawWire(c, { x: 320, y: 100 }, { x: 320, y: 300 })
+    c = drawWire(c, { x: 320, y: 300 }, { x: 400, y: 300 })
+    c = drawWire(c, { x: 400, y: 300 }, { x: 400, y: 100 })
+    const status = diagnose(c)
+    expect(measure(c, 9).shorted).toBe(true)
+    expect(status.shortNodes.has('p') && status.shortNodes.has('n')).toBe(true)
+    expect(status.shortEdges.has('r1')).toBe(false)
+    expect(status.shortEdges.size).toBeGreaterThan(0)
+    for (const id of status.shortEdges) {
+      const edge = c.edges.find(e => e.id === id)!
+      expect(edge.kind === 'wire' || edge.resistance === 0).toBe(true)
+    }
+    const highlighted = [...status.shortEdges][0]
+    expect(diagnose(remove(c, highlighted)).shortEdges.size).toBe(0)
+  })
+  it('includes zero-ohm resistors in a short-circuit highlight', () => {
+    const c = raw(['p', 'n'], [['p', 'n', 0], ['p', 'n', 10]])
+    expect(diagnose(c).shortEdges).toEqual(new Set(['r1']))
+    expect(diagnose(ring()).shortEdges.size).toBe(0)
+  })
+  it('marks disconnected battery paths even when they form closed local loops', () => {
+    const c = raw(['p', 'a', 'b', 'n'], [], [['p', 'a'], ['a', 'p'], ['n', 'b'], ['b', 'n']])
+    expect(diagnose(c).openNodes.has('p')).toBe(true)
+    expect(diagnose(c).openNodes.has('n')).toBe(true)
+    expect(diagnose(c).shortEdges.size).toBe(0)
   })
 })

@@ -173,6 +173,18 @@ export function remove(circuit: Circuit, id: string): Circuit {
   next.nodes = next.nodes.filter(n => n.id === next.positive || n.id === next.negative || next.edges.some(e => e.from === n.id || e.to === n.id))
   return next
 }
+export function addResistor(circuit: Circuit, point: Point, resistance: number, id: string): Circuit {
+  if (resistanceValue(String(resistance)) === null) throw new Error('Enter a resistance from 0 to 100 Ω.')
+  if (parts(circuit).length >= LIMIT) throw new Error('Remove a resistor before adding another; this workbench holds five.')
+  const at = { x: snap(point.x), y: snap(point.y) }
+  const a = { x: at.x - 40, y: at.y }, b = { x: at.x + 40, y: at.y }
+  if (!withinBoard(a) || !withinBoard(b)) throw new Error('Keep the whole resistor inside the workbench.')
+  if (crossesBody(circuit, a, b) || parts(circuit).some(r => distance(r.at, at) < 72)) throw new Error('Choose an open position away from the battery and other resistors.')
+  const next = clone(circuit)
+  const from = addNode(next, a), to = addNode(next, b)
+  next.edges.push({ kind: 'resistor', id, from, to, points: [a, b], at, resistance })
+  return next
+}
 export function relocate(circuit: Circuit, id: string, point: Point): Circuit {
   const part = parts(circuit).find(r => r.id === id)
   if (!part) return circuit
@@ -195,6 +207,40 @@ function roots(circuit: Circuit, includeZero: boolean) {
   function root(id: string): string { const p = parent.get(id)!; if (p !== id) parent.set(id, root(p)); return parent.get(id)! }
   for (const edge of circuit.edges) if (edge.kind === 'wire' || (includeZero && edge.kind === 'resistor' && edge.resistance === 0)) parent.set(root(edge.from), root(edge.to))
   return root
+}
+
+/** Physical loose ends and one actual zero-ohm path across the battery. */
+export function diagnose(circuit: Circuit) {
+  const degrees = new Map(circuit.nodes.map(n => [n.id, 0]))
+  for (const edge of circuit.edges) for (const node of [edge.from, edge.to]) degrees.set(node, (degrees.get(node) ?? 0) + 1)
+  for (const node of [circuit.positive, circuit.negative]) degrees.set(node, (degrees.get(node) ?? 0) + 1)
+  const openNodes = new Set([...degrees].filter(([, degree]) => degree <= 1).map(([node]) => node))
+  const connected = new Set([circuit.positive]), allPending = [circuit.positive]
+  for (let i = 0; i < allPending.length; i++) for (const edge of circuit.edges) {
+    const other = edge.from === allPending[i] ? edge.to : edge.to === allPending[i] ? edge.from : null
+    if (other && !connected.has(other)) { connected.add(other); allPending.push(other) }
+  }
+  if (!connected.has(circuit.negative)) { openNodes.add(circuit.positive); openNodes.add(circuit.negative) }
+  const previous = new Map<string, { node: string; edge: string }>()
+  const visited = new Set([circuit.positive]), queue = [circuit.positive]
+  for (let i = 0; i < queue.length && !visited.has(circuit.negative); i++) {
+    for (const edge of circuit.edges) {
+      if (!(edge.kind === 'wire' || edge.resistance === 0)) continue
+      const other = edge.from === queue[i] ? edge.to : edge.to === queue[i] ? edge.from : null
+      if (!other || visited.has(other)) continue
+      visited.add(other); previous.set(other, { node: queue[i], edge: edge.id }); queue.push(other)
+    }
+  }
+  const shortEdges = new Set<string>(), shortNodes = new Set<string>()
+  if (visited.has(circuit.negative)) {
+    let node = circuit.negative
+    shortNodes.add(node)
+    while (node !== circuit.positive) {
+      const entry = previous.get(node)!
+      shortEdges.add(entry.edge); node = entry.node; shortNodes.add(node)
+    }
+  }
+  return { openNodes, shortEdges, shortNodes }
 }
 
 function solve(matrix: number[][], rhs: number[]): number[] | null {

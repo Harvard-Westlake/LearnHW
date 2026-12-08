@@ -3,14 +3,14 @@ Classroom resources and widgets for Harvard Westlake
 
 Circuit Explorer is available at `/physics/circuit-explorer`, linked from the Physics subject page. It uses the existing admin style guide and runs entirely in the browser.
 
-Draw straight wire segments between the battery, resistor terminals, and corner points on a fixed board without internal scrolling. New 0–100 Ω resistors are only inserted on drawn wires; there are no automatic routes or alternative connection modes. Drag an installed resistor off the board to delete it, or focus a resistor or wire and press Delete. Removing or moving a component never creates or stretches wires. The graph-based solver and typeset calculations continue to handle open circuits, mixed circuits, and zero-ohm shorts.
+Drag to draw straight wire segments on the fixed board; simple clicks select without drawing. Place 0–100 Ω resistors anywhere, or drop them onto a wire to insert them. Empty-space placement adds no wires or current. Click a resistor or wire to expose its Delete button above the board; wires have wide, scale-independent hitboxes, and Delete/Backspace works for a selected wire across the page outside text-editing fields, and off-board resistor dragging remains available. Red terminal rings identify open connections; an amber dashed path identifies an actual short circuit. Voltage controls sit directly below custom resistance in the left controls; Reset sits to the right of the diagram. Keyboard users can Tab through components, press Enter to choose wire endpoints, use arrows and Enter for placement, and press Escape to cancel.
 
 Build and deploy this checkout to Firebase project `learnhwcircuits`:
 
 ```sh
 cd app
 npm ci
-npm test -- src/widgets/physics/circuit-explorer/model.test.ts
+npm test -- src/widgets/physics/circuit-explorer
 npm run build
 cd ..
 firebase deploy --only hosting --project learnhwcircuits

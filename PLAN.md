@@ -10,21 +10,22 @@ The main question is: **Why does adding a resistor increase resistance in series
 
 The learner starts with a battery and one disconnected resistor on a fixed 880 × 640 drawing surface. There are no automatically generated wires. The circuit remains open until the learner draws a complete path.
 
-There is only one resistor connection action: **Insert on a wire**. Learners draw their own straight segments between battery terminals, resistor terminals, and blank corner points. Both drag-to-draw and click-start/click-end interactions are supported. Each corner is explicitly chosen by the learner; there is no automatic routing. The board keeps the same bounds and a fixed display height, with no internal scrolling or expansion.
+Learners can place resistors anywhere in the fixed board; dropping on a drawn wire inserts the resistor into that wire. Parts placed in empty space remain unconnected until wired. Pointer wire drawing requires a deliberate drag beyond an 8 px movement threshold. Simple clicks select components and wires and never start a pending wire. Keyboard and assistive controls retain deliberate endpoint selection with Enter and arrow-key cursor placement. Each segment is straight and each corner is explicitly chosen; there is no automatic routing. The board keeps the same bounds and fixed display height, with no internal scrolling or expansion.
 
 ## Adding and removing resistors
 
 - A side menu contains draggable resistors with preset values of 1, 4.7, 10, 22, 47, and 100 ohms.
 - Learners can also type a custom resistance from 0 to 100 ohms. Empty, nonnumeric, negative, and out-of-range values are rejected. A zero-ohm resistor acts as an ideal link; a zero-ohm path across the battery explicitly shows a short circuit with no finite current solution.
 - Up to five resistors can be installed at once.
-- New resistors can only be inserted on a drawn wire. Insertion replaces part of that wire with a resistor while preserving the remaining straight leads. Symbols rotate to match horizontal, vertical, or diagonal wires. There is no sound or sound control.
+- New resistors can be dragged or placed anywhere inside the board. They remain electrically disconnected when placed in empty space. Dropping onto a drawn wire inserts them in place while preserving its straight leads. Symbols rotate to match horizontal, vertical, or diagonal wires. There is no sound or sound control.
 - Learners can drag an existing resistor to a new position or onto a drawn wire, or drag it outside the workbench to delete it. Moving a resistor never draws or stretches wires. Previously drawn wires stay put; a terminal touching an existing wire or terminal makes a junction at that exact position. Deleting a resistor leaves an open gap without creating a bypass wire. There is no trash box. Keyboard users can focus a resistor or wire and press Delete or Backspace.
-- An Insert button selects a part, after which the learner clicks a drawn wire or its insertion dot. There are no alternative connection modes, branch dropdowns, or automatically wired branch buttons. To make a branch, the learner draws the individual wire segments and inserts its resistor manually.
+- A Place button selects a part; the learner then clicks any free location or existing wire. Arrow keys and Enter provide keyboard placement. There are no branch dropdowns or automatically wired branch buttons. To make a branch, learners place its resistor and draw its wire segments themselves.
+- Clicking a resistor or wire highlights it and exposes a visible Delete button immediately above the board. Wires have 44 CSS px invisible hitboxes that do not shrink with the SVG scale. When hitboxes overlap, geometric proximity selects the nearest line. A selected wire remains deletable through the website button and a page-wide Delete/Backspace handler even after focus moves to a button or another non-editable part of the page. Text inputs and editable controls retain their own deletion keys. Focused resistors also support Delete/Backspace. Incomplete or cancelled pointer drags never create a pending wire.
 - A reset button restores the unwired battery and starting resistor. Removing a resistor never connects the battery terminals or adds a bypass wire.
 
 ## Battery
 
-Use one fixed battery with an editable positive voltage. Learners change its voltage through a labeled control rather than adding more batteries.
+Use one fixed battery with an editable positive voltage. The labeled voltage input and Apply button sit in the left controls directly below custom resistance. Reset sits in the right-hand column beside the circuit diagram. Invalid voltage entries produce an associated accessible error message.
 
 ## Measurements and calculations
 
@@ -45,7 +46,7 @@ The model uses ideal wires, resistors, and a battery. It is a teaching simulatio
 
 ## Teaching interactions
 
-The dedicated “Follow the junctions” explanation section has been removed. Live measurements and the typeset calculation panel remain available while the learner draws the circuit.
+The dedicated “Follow the junctions” explanation section and the Cancel wire button remain removed. Escape cancels an unfinished keyboard wire or placement. Live measurements and the typeset calculation panel remain available. Red dashed rings identify unconnected terminals and disconnected battery paths. An amber dashed highlight traces an actual zero-ohm path between the battery terminals; a button selects a shorting wire or component for deletion. Plain-language status banners, terminal labels, focus indicators, and screen-reader descriptions accompany the colors.
 
 Circuit values update immediately after placement, removal, or a voltage change. There is no prediction activity.
 

@@ -52,7 +52,7 @@
 @media (max-width: 760px) { .ce-shell.widget-shell { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'main' 'controls' 'info'; } .ce-heading .h1 { font-size: 2rem; } .ce-board-panel { padding: .5rem !important; } .ce-shell .metric__value { font-size: 1.5rem; } }
 /* Explicit connection points remain visible on every side of the loop. */
 .ce-wire-halo { stroke: white; stroke-width: 11; fill: none; stroke-linejoin: round; }
-.ce-wire-hit { stroke: transparent; stroke-width: 22; fill: none; pointer-events: stroke; cursor: pointer; }
+.ce-wire-hit { stroke: transparent; stroke-width: 44; fill: none; pointer-events: stroke; cursor: pointer; }
 .ce-hit-target { fill: transparent; stroke: none; }
 .ce-wire-site, .ce-junction { cursor: pointer; outline: none; }
 .ce-site-dot { fill: white; stroke: var(--hw-brand-red); stroke-width: 2; }
@@ -85,4 +85,41 @@
 .ce-wire-draft { pointer-events: none; }
 .ce-wire-draft line { stroke: var(--hw-brand-red); stroke-width: 3; stroke-dasharray: 7 5; }
 .ce-wire-draft circle, .ce-keyboard-cursor { fill: white; stroke: var(--hw-brand-red); stroke-width: 3; pointer-events: none; }
-.ce-wire-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+
+/* Keep controls large and state understandable without relying on color. */
+.ce-page .btn { min-height: 44px; }
+.ce-voltage-form { flex: 1 1 250px; max-width: 420px; }
+.ce-voltage-row { display: flex; gap: .5rem; }
+.ce-voltage-row input { min-width: 80px; width: 130px; min-height: 44px; }
+.ce-voltage-row .btn { white-space: nowrap; }
+.ce-selection-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .6rem; padding: .75rem; background: var(--hw-secondary-blue-20); border: 1px solid var(--hw-border); margin-bottom: .75rem; font-size: 1rem; }
+.ce-delete-button { border: 2px solid #991b1b; color: #991b1b; font-weight: 700; }
+.ce-delete-button:not(:disabled):hover { background: #991b1b; color: white; }
+.ce-selection-halo { fill: none; stroke: #1d4ed8; stroke-width: 16; stroke-opacity: .22; pointer-events: none; }
+.ce-resistor-hit { fill: transparent; stroke: none; }
+.ce-resistor--selected .ce-resistor-body { stroke: #1d4ed8; stroke-width: 5; }
+.ce-edge:hover .ce-wire { stroke-width: 6; }
+.ce-wire--selected { stroke: #1d4ed8; stroke-width: 6; }
+.ce-wire--short { stroke: #a34b00; stroke-width: 6; stroke-dasharray: 10 5; }
+.ce-wire--short.ce-wire--selected { stroke: #a34b00; stroke-width: 7; }
+.ce-resistor--short .ce-resistor-body { fill: #fff0b3; stroke: #a34b00; stroke-width: 5; stroke-dasharray: 7 3; }
+.ce-resistor--short.ce-resistor--selected .ce-resistor-body { stroke: #1d4ed8; }
+.ce-open-terminal { fill: none; stroke: #b91c1c; stroke-width: 3; stroke-dasharray: 4 3; pointer-events: none; }
+.ce-junction--open .ce-junction-dot { fill: #b91c1c; }
+.ce-junction--short .ce-junction-dot { fill: #a34b00; stroke: white; stroke-width: 2; }
+.ce-junction:focus-visible .ce-junction-dot, .ce-wire-site:focus-visible .ce-site-dot { stroke: #1d4ed8; stroke-width: 4; }
+.ce-board svg:focus-visible { outline: 3px solid #1d4ed8; }
+.ce-page button:focus-visible, .ce-page input:focus-visible { outline: 3px solid #1d4ed8; outline-offset: 3px; }
+.ce-circuit-status { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; padding: .75rem 1rem; margin-bottom: .75rem; border: 1px solid; border-left-width: 5px; font-size: 1rem; }
+.ce-circuit-status > div { display: flex; flex-direction: column; gap: .2rem; flex: 1 1 200px; }
+.ce-circuit-status--open { background: #fff1f2; color: #881337; border-color: #b91c1c; }
+.ce-circuit-status--short { background: #fffbeb; color: #78350f; border-color: #a34b00; }
+.ce-circuit-status--connected { background: #f0fdf4; color: #14532d; border-color: #15803d; }
+@media (max-width: 600px) { .ce-voltage-form { max-width: none; } .ce-voltage-row input { flex: 1; } }
+
+.ce-voltage-panel .ce-voltage-form { max-width: none; }
+.ce-voltage-panel .ce-voltage-row { flex-wrap: wrap; }
+.ce-voltage-panel .ce-voltage-row input { flex: 1 1 80px; width: auto; }
+.ce-voltage-panel .ce-voltage-row .btn { flex: 1 1 auto; }
+.ce-diagram-actions { display: flex; justify-content: flex-start; }
+.ce-reset-button { width: 100%; }

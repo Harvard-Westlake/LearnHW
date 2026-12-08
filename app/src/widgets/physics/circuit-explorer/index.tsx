@@ -1,14 +1,15 @@
-import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Tex } from '../../../components/tex'
 import { MetricsDisplay, WidgetShell } from '../../../components/widget'
-import { BOARD_HEIGHT, BOARD_WIDTH, GRID, LIMIT, anchorAt, drawWire, format as f, initialCircuit, measure, nearestWire, parts, place, position, positiveValue, reductions, relocate, remove, resistanceValue, wireSites, type Circuit, type Point, type Resistor, type Target } from './model'
+import { BOARD_HEIGHT, BOARD_WIDTH, GRID, LIMIT, addResistor, anchorAt, diagnose, drawWire, format as f, initialCircuit, measure, nearestWire, parts, place, position, positiveValue, reductions, relocate, remove, resistanceValue, wireSites, type Circuit, type Point, type Resistor } from './model'
 import './style.css'
+import { endWireGesture, moveWireGesture, type WireGesture } from './gestures'
+import { handleSelectionDelete } from './deletion'
 
 const PRESETS = [1, 4.7, 10, 22, 47, 100]
 type Payload = { kind: 'new'; resistance: number } | { kind: 'move'; id: string }
 type Drag = { payload: Payload; start: Point; point: Point; moved: boolean }
-type WireGesture = { start: Point; clientStart: Point; moved: boolean; completing: boolean }
 function mathNumber(value: number | null): string {
   if (value === null) return '\\text{indeterminate}'
   if (value === Infinity) return '\\infty'
@@ -52,10 +53,10 @@ export default function CircuitExplorer() {
   const [custom, setCustom] = useState('33')
   const [error, setError] = useState('')
   const [voltageError, setVoltageError] = useState('')
-  const [message, setMessage] = useState('Draw straight wires between the battery and resistor terminals to build your circuit.')
+  const [message, setMessage] = useState('Drag to draw wires. Click a resistor or wire to select it for deletion.')
   const [armed, setArmed] = useState<number | null>(null)
   const [drag, setDrag] = useState<Drag | null>(null)
-  const [hover, setHover] = useState<Target | null>(null)
+  const [hover, setHover] = useState<Point | null>(null)
   const [wireStart, setWireStart] = useState<Point | null>(null)
   const [wireCursor, setWireCursor] = useState<Point | null>(null)
   const wireStartRef = useRef<Point | null>(null)
@@ -67,6 +68,7 @@ export default function CircuitExplorer() {
   const resistors = parts(circuit).sort((a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1)))
   const names = new Map(resistors.map(r => [r.id, `R${r.id.slice(1)}`]))
   const readings = measure(circuit, voltage)
+  const diagnostics = diagnose(circuit)
   const component = readings.components.find(r => r.id === selected)
   const movingId = drag?.moved && drag.payload.kind === 'move' ? drag.payload.id : null
   const displayed = movingId ? remove(circuit, movingId) : circuit
@@ -75,12 +77,24 @@ export default function CircuitExplorer() {
   const nodes = new Map(displayed.nodes.map((n, i) => [n.id, `J${i + 1}`]))
   const draggedPart = drag?.payload.kind === 'new' ? drag.payload.resistance : resistors.find(r => r.id === movingId)?.resistance ?? 0
   const placementActive = armed !== null || !!drag?.moved
+  const selectedEdge = circuit.edges.find(e => e.id === (selectedWire ?? selected))
+  const selectionLabel = selectedEdge?.kind === 'wire' ? 'Wire' : selectedEdge ? names.get(selectedEdge.id) : null
+  const placementPoint = hover ?? (armed !== null ? wireCursor : null)
+  const previewOnWire = placementPoint ? nearestWire(displayed, placementPoint) : null
+  const shortingEdge = circuit.edges.find(e => e.kind === 'wire' && diagnostics.shortEdges.has(e.id))
+    ?? circuit.edges.find(e => diagnostics.shortEdges.has(e.id))
 
   function clearDrag() { dragRef.current = null; setDrag(null); setHover(null) }
-  function cancelWire() { wireStartRef.current = null; wireGestureRef.current = null; setWireStart(null); setWireCursor(null) }
+  const cancelWire = useCallback(() => { wireStartRef.current = null; wireGestureRef.current = null; setWireStart(null); setWireCursor(null) }, [])
   function beginWire(point: Point) {
     wireStartRef.current = point; setWireStart(point); setWireCursor(point)
-    setMessage('Wire started. Choose its other endpoint, or choose a blank point for a corner.')
+    setMessage('Keyboard wire started. Choose its other endpoint with the arrow keys and Enter, or Escape to cancel.')
+  }
+  function selectEdge(id: string | null) {
+    const edge = circuit.edges.find(e => e.id === id)
+    setSelected(edge?.kind === 'resistor' ? edge.id : null)
+    setSelectedWire(edge?.kind === 'wire' ? edge.id : null)
+    setMessage(edge ? `${edge.kind === 'wire' ? 'Wire' : names.get(edge.id)} selected. Use the Delete button above the board or press Delete.` : 'Drag to draw a wire. Click a resistor or wire to select it.')
   }
   function inside(point: Point) {
     const bounds = boardRef.current?.getBoundingClientRect()
@@ -90,63 +104,92 @@ export default function CircuitExplorer() {
     const matrix = svgRef.current?.getScreenCTM()
     return matrix ? new DOMPoint(point.x, point.y).matrixTransform(matrix.inverse()) : point
   }
+  function wireAtClient(point: Point) {
+    const matrix = svgRef.current?.getScreenCTM()
+    const scale = matrix ? Math.hypot(matrix.a, matrix.b) : 1
+    return nearestWire(circuit, svgPoint(point), 24 / (scale || 1))
+  }
   function finishWire(start: Point, end: Point) {
     try {
-      setCircuit(drawWire(circuit, start, end)); cancelWire(); setError(''); setSelectedWire(null)
-      setMessage('Straight wire added. Draw another segment from a terminal or junction to continue.')
+      setCircuit(drawWire(circuit, start, end)); setError(''); setSelected(null); setSelectedWire(null)
+      setMessage('Straight wire added. Drag from a terminal or junction to draw the next segment.')
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'Choose a different wire endpoint.') }
+    cancelWire()
   }
   function activateWire(point: Point) {
-    if (armed !== null) { commit(armed, nearestWire(circuit, point)); return }
+    if (armed !== null) { commit(armed, point); return }
     if (wireStartRef.current) finishWire(wireStartRef.current, point)
     else beginWire(point)
   }
   function pointerDownWire(event: ReactPointerEvent<SVGSVGElement>) {
     if (event.button !== 0 || armed !== null || dragRef.current || (event.target as Element).closest('.ce-resistor')) return
+    if (wireGestureRef.current) return
     const client = { x: event.clientX, y: event.clientY }
-    const point = anchorAt(circuit, svgPoint(client))
-    const start = wireStartRef.current ?? point
-    wireGestureRef.current = { start, clientStart: client, moved: false, completing: wireStartRef.current !== null }
-    if (!wireStartRef.current) beginWire(start)
-    const wire = nearestWire(circuit, point, 12)
-    setSelectedWire(wire?.edge ?? null)
-    setWireCursor(point)
+    const hit = wireAtClient(client)
+    const nodeId = (event.target as Element).closest('[data-node-id]')?.getAttribute('data-node-id')
+    const node = circuit.nodes.find(n => n.id === nodeId)
+    const point = node ?? hit?.point ?? anchorAt(circuit, svgPoint(client))
+    const wireId = hit?.edge ?? (event.target as Element).closest('[data-wire-id]')?.getAttribute('data-wire-id') ?? null
+    cancelWire()
+    // A press alone does not start a draft or create a wire.
+    wireGestureRef.current = { start: point, clientStart: client, pointerId: event.pointerId, moved: false, wireId }
     event.currentTarget.setPointerCapture(event.pointerId)
   }
   function pointerMoveWire(event: ReactPointerEvent<SVGSVGElement>) {
     if (dragRef.current) return
     const client = { x: event.clientX, y: event.clientY }
-    if (armed !== null) { setHover(nearestWire(circuit, svgPoint(client))); return }
+    if (armed !== null) { setHover(svgPoint(client)); return }
     const gesture = wireGestureRef.current
-    if (gesture && Math.hypot(client.x - gesture.clientStart.x, client.y - gesture.clientStart.y) > 8) gesture.moved = true
-    if (wireStartRef.current) setWireCursor(anchorAt(circuit, svgPoint(client)))
+    if (gesture) {
+      if (event.pointerId !== gesture.pointerId) return
+      const next = moveWireGesture(gesture, event.pointerId, client)
+      wireGestureRef.current = next
+      if (!gesture.moved && next.moved) {
+        wireStartRef.current = gesture.start; setWireStart(gesture.start)
+      }
+      if (next.moved) setWireCursor(anchorAt(circuit, svgPoint(client)))
+    } else if (wireStartRef.current) setWireCursor(anchorAt(circuit, svgPoint(client)))
   }
   function pointerUpWire(event: ReactPointerEvent<SVGSVGElement>) {
     const gesture = wireGestureRef.current
     if (!gesture) return
-    wireGestureRef.current = null
     const client = { x: event.clientX, y: event.clientY }
-    if (!inside(client)) { cancelWire(); return }
-    if (gesture.moved || gesture.completing) finishWire(gesture.start, anchorAt(circuit, svgPoint(client)))
+    const action = endWireGesture(gesture, event.pointerId, client, inside(client))
+    if (action.kind === 'ignore') return
+    wireGestureRef.current = null
+    if (action.kind === 'draw') finishWire(action.start, anchorAt(circuit, svgPoint(client)))
+    else { cancelWire(); if (action.kind === 'select') selectEdge(action.id) }
   }
-  function commit(resistance: number, target: Target | null, base: Circuit = circuit, id = `r${nextId.current++}`) {
-    if (!target) { setError('Draw a wire first, then insert the resistor directly on it.'); return }
+  function commit(resistance: number, point: Point, base: Circuit = circuit, id = `r${nextId.current++}`) {
     try {
-      const next = place(base, target, resistance, id)
+      const target = nearestWire(base, point)
+      const next = target ? place(base, target, resistance, id) : addResistor(base, point, resistance, id)
       const result = measure(next, voltage)
       if (!result.shorted && !Number.isFinite(result.current)) throw new Error('That value exceeds the numeric range. Try a larger resistance.')
       setCircuit(next); setSelected(id); setSelectedWire(null); setArmed(null); setHover(null); setError(''); cancelWire()
-      setMessage(`${f(resistance)} Ω inserted on your wire. No other wires were added.`)
-    } catch (reason) { setError(reason instanceof Error ? reason.message : 'Unable to insert that resistor.') }
+      setMessage(target ? `${id.toUpperCase()} inserted on your wire.` : `${id.toUpperCase()} placed. Drag wires to connect its two terminals.`)
+    } catch (reason) { setError(reason instanceof Error ? reason.message : 'Unable to place that resistor.') }
   }
-  function deleteEdge(id: string) {
-    setCircuit(remove(circuit, id)); if (selected === id) setSelected(null)
-    setSelectedWire(null); cancelWire(); setError(''); setMessage('Removed. The remaining wires stay where you drew them.')
-  }
+  const deleteEdge = useCallback((id: string) => {
+    const label = circuit.edges.find(e => e.id === id)?.kind === 'wire' ? 'Wire' : id.toUpperCase()
+    setCircuit(current => remove(current, id)); setSelected(null); setSelectedWire(null); cancelWire(); setError('')
+    setMessage(`${label} deleted. The other wires stay where you drew them.`)
+    svgRef.current?.focus({ preventScroll: true })
+  }, [circuit, cancelWire])
+
+  useEffect(() => {
+    const id = selectedWire && circuit.edges.some(edge => edge.kind === 'wire' && edge.id === selectedWire) ? selectedWire : null
+    const onDelete = (event: KeyboardEvent) => handleSelectionDelete(event, id, deleteEdge)
+    // Capture before local SVG handlers so one key press deletes exactly once.
+    window.addEventListener('keydown', onDelete, true)
+    return () => window.removeEventListener('keydown', onDelete, true)
+  }, [selectedWire, circuit, deleteEdge])
+
   function choose(resistance: number) {
     if (resistors.length >= LIMIT) { setError('Remove a resistor before adding another; this workbench holds five.'); return }
-    setArmed(resistance); cancelWire(); setError(''); setHover(null)
-    setMessage(`${f(resistance)} Ω ready. Click a wire you have drawn to insert it.`)
+    setArmed(resistance); cancelWire(); setWireCursor({ x: 440, y: 320 }); setError(''); setHover(null)
+    setMessage(`${resistance} Ω ready. Click anywhere inside the board, or use arrow keys and Enter. Drop on a wire to insert it.`)
+    svgRef.current?.focus()
   }
   function startDrag(event: ReactPointerEvent<Element>, payload: Payload) {
     if (event.button !== 0 || dragRef.current || (event.target as Element).closest('button, input')) return
@@ -166,7 +209,7 @@ export default function CircuitExplorer() {
     const point = { x: event.clientX, y: event.clientY }
     const next = { ...current, point, moved: current.moved || Math.hypot(point.x - current.start.x, point.y - current.start.y) > 8 }
     dragRef.current = next; setDrag(next)
-    setHover(next.moved && inside(point) ? nearestWire(displayed, svgPoint(point)) : null)
+    setHover(next.moved && inside(point) ? svgPoint(point) : null)
     if (next.moved && next.payload.kind === 'move' && (point.x < 0 || point.y < 0 || point.x > window.innerWidth || point.y > window.innerHeight)) { deleteEdge(next.payload.id); clearDrag() }
   }
   function releaseDrag(event: ReactPointerEvent<Element>) {
@@ -176,12 +219,12 @@ export default function CircuitExplorer() {
       const point = { x: event.clientX, y: event.clientY }
       if (inside(point)) {
         const at = svgPoint(point), target = nearestWire(displayed, at)
-        if (current.payload.kind === 'new') commit(current.payload.resistance, target)
+        if (current.payload.kind === 'new') commit(current.payload.resistance, at)
         else {
           const id = current.payload.id, part = resistors.find(r => r.id === id)
-          if (part && target) commit(part.resistance, target, displayed, id)
+          if (part && target) commit(part.resistance, at, displayed, id)
           else if (part) {
-            try { setCircuit(relocate(circuit, id, at)); setError(''); setMessage('Resistor moved. Draw any remaining wire connections to its terminals.') }
+            try { setCircuit(relocate(circuit, id, at)); setError(''); setMessage(`${names.get(id)} moved. Draw any remaining wire connections to its terminals.`) }
             catch (reason) { setError(reason instanceof Error ? reason.message : 'Choose an open position inside the board.') }
           }
         }
@@ -192,60 +235,68 @@ export default function CircuitExplorer() {
   const dragEvents = { onPointerMove: moveDrag, onPointerUp: releaseDrag, onPointerCancel: clearDrag, onLostPointerCapture: clearDrag }
 
   const controls = <>
-    <section className="panel"><h2 className="h5 eyebrow">Parts drawer</h2><p className="muted">Insert a resistor on a wire you have drawn.</p>
-      <div className="ce-parts">{PRESETS.map(value => <div className="ce-part" key={value} onPointerDown={e => startDrag(e, { kind: 'new', resistance: value })} {...dragEvents}><span aria-hidden="true" className="ce-part-symbol">─▰─</span><strong>{f(value)} Ω</strong><button className="btn" disabled={resistors.length >= LIMIT} onClick={() => choose(value)} aria-label={`Choose ${value} ohm resistor`}>Insert</button></div>)}</div>
+    <section className="panel"><h2 className="h5 eyebrow">Parts drawer</h2><p className="muted">Place resistors anywhere on the board. Drop onto a wire to insert one.</p>
+      <div className="ce-parts">{PRESETS.map(value => <div className="ce-part" key={value} onPointerDown={e => startDrag(e, { kind: 'new', resistance: value })} {...dragEvents}><span aria-hidden="true" className="ce-part-symbol">─▰─</span><strong>{f(value)} Ω</strong><button className="btn" disabled={resistors.length >= LIMIT} onClick={() => choose(value)} aria-label={`Place ${value} ohm resistor`}>Place</button></div>)}</div>
       <form className="ce-custom" onSubmit={e => { e.preventDefault(); const value = resistanceValue(custom); if (value === null) setError('Enter a number from 0 to 100 Ω.'); else choose(value) }}>
-        <label className="label" htmlFor="ce-resistance">Custom resistance (0–100 Ω)</label><div className="op-field__row"><input id="ce-resistance" type="number" min="0" max="100" step="any" value={custom} onChange={e => { setCustom(e.target.value); setError('') }} aria-invalid={!!error} /><button className="btn" disabled={resistors.length >= LIMIT}>Insert</button></div>
-      </form>{error && <p className="ce-error" role="alert">{error}</p>}<p className="helper-text">{resistors.length} / {LIMIT} parts. A 0 Ω part is an ideal link.</p>
+        <label className="label" htmlFor="ce-resistance">Custom resistance (0–100 Ω)</label><div className="op-field__row"><input id="ce-resistance" type="number" min="0" max="100" step="any" value={custom} onChange={e => { setCustom(e.target.value); setError('') }} aria-invalid={!!error} aria-describedby={error ? 'ce-placement-error' : undefined} /><button className="btn" disabled={resistors.length >= LIMIT}>Place</button></div>
+      </form>{error && <p className="ce-error" id="ce-placement-error" role="alert">{error}</p>}<p className="helper-text">{resistors.length} / {LIMIT} parts. A 0 Ω part is an ideal link.</p>
+      {armed !== null && <><p><strong>{f(armed)} Ω ready to place</strong></p><button className="btn" onClick={() => { setArmed(null); setHover(null); setWireCursor(null); setMessage('Placement cancelled.') }}>Cancel placement</button></>}
     </section>
-    <section className="panel ce-placement"><h2 className="h5 eyebrow">Insert on a wire</h2><p>Draw a wire, choose a resistor, then click the wire or drop the part directly onto it.</p>
-      {armed !== null && <><p><strong>{f(armed)} Ω ready to insert</strong></p><button className="btn" onClick={() => { setArmed(null); setHover(null); setMessage('Resistor insertion cancelled. You can draw wires again.') }}>Cancel insertion</button></>}
+    <section className="panel ce-voltage-panel" aria-label="Battery voltage"><form className="ce-voltage-form" onSubmit={e => { e.preventDefault(); const value = positiveValue(voltageInput); if (value === null) { setVoltageError('Enter a positive battery voltage.'); return } const result = measure(circuit, value); if (!result.shorted && !Number.isFinite(result.current)) { setVoltageError('That voltage exceeds the numeric range.'); return } setVoltage(value); setVoltageError(''); setMessage(`Battery set to ${f(value)} V.`) }}><label className="label" htmlFor="ce-voltage">Battery voltage (V)</label><div className="ce-voltage-row"><input id="ce-voltage" type="number" step="any" value={voltageInput} onChange={e => { setVoltageInput(e.target.value); setVoltageError('') }} aria-invalid={!!voltageError} aria-describedby={voltageError ? 'ce-voltage-error' : undefined} /><button className="btn">Apply voltage</button></div>{voltageError && <p className="ce-error" id="ce-voltage-error" role="alert">{voltageError}</p>}</form></section>
+    <section className="panel"><h2 className="h5 eyebrow">Build and edit</h2><p><strong>Drag to draw.</strong> Draw each straight wire segment from a terminal, junction, or blank point. Endpoints snap into place.</p><p><strong>Click to select.</strong> Click a wire or resistor, then use the Delete button above the board. Wires have a wider selection area than their visible line.</p><p className="helper-text">Move a resistor by dragging it, or drag it outside the board to delete it. Wires join only at solid dots.</p>
+      <p className="helper-text">Keyboard: Tab to a part or wire to select it; Delete removes it. Enter on a terminal starts a wire. On the board, arrows move the cursor and Enter chooses endpoints or places a resistor. Escape cancels.</p>
     </section>
-    <section className="panel"><h2 className="h5 eyebrow">Draw wires</h2><p>Drag between terminals, or click a start point and then an endpoint. Every segment is a straight line; choose blank points to make corners.</p><p className="helper-text">Wire endpoints snap to terminals and existing wires. Crossings connect only at a solid junction dot.</p>
-      <div className="ce-wire-actions"><button className="btn" disabled={!wireStart} onClick={cancelWire}>Cancel wire</button><button className="btn" disabled={!selectedWire || !circuit.edges.some(e => e.id === selectedWire)} onClick={() => selectedWire && deleteEdge(selectedWire)}>Delete selected wire</button></div>
-      <p className="helper-text">Keyboard: focus a terminal and press Enter to select an endpoint. On the board, use arrow keys and Enter to choose corners. Escape cancels.</p>
-    </section>
-    <section className="panel"><h2 className="h5 eyebrow">Battery</h2><form onSubmit={e => { e.preventDefault(); const value = positiveValue(voltageInput); if (value === null) { setVoltageError('Enter a positive battery voltage.'); return } const result = measure(circuit, value); if (!result.shorted && !Number.isFinite(result.current)) { setVoltageError('That voltage exceeds the numeric range.'); return } setVoltage(value); setVoltageError(''); setMessage(`Battery set to ${f(value)} V.`) }}><label className="label" htmlFor="ce-voltage">Voltage (V)</label><div className="op-field__row"><input id="ce-voltage" type="number" step="any" value={voltageInput} onChange={e => { setVoltageInput(e.target.value); setVoltageError('') }} aria-invalid={!!voltageError} /><button className="btn">Apply</button></div></form>{voltageError && <p className="ce-error" role="alert">{voltageError}</p>}</section>
   </>
   const info = <>
-    <section className="panel"><h2 className="h5 eyebrow">Circuit measurements</h2><MetricsDisplay metrics={[{ label: 'Equivalent resistance', value: `${f(readings.resistance)} Ω` }, { label: 'Total current', value: readings.shorted ? 'No finite solution' : `${f(readings.current)} A` }]} />{readings.shorted && <p className="ce-error">Short circuit: a zero-ohm path joins the battery terminals.</p>}{readings.current === 0 && <p>Open circuit · no current</p>}</section>
+    <div className="ce-diagram-actions" aria-label="Circuit actions"><button className="btn ce-reset-button" onClick={() => { setCircuit(initialCircuit()); setSelected('r1'); setSelectedWire(null); setVoltage(9); setVoltageInput('9'); setError(''); setVoltageError(''); setArmed(null); cancelWire(); clearDrag(); setMessage('Reset to a battery and one unconnected 10 Ω resistor.') }}>Reset circuit</button></div>
+    <section className="panel"><h2 className="h5 eyebrow">Circuit measurements</h2><MetricsDisplay metrics={[{ label: 'Equivalent resistance', value: `${f(readings.resistance)} Ω` }, { label: 'Total current', value: readings.shorted ? 'No finite solution' : `${f(readings.current)} A` }]} /></section>
     <section className="panel"><h2 className="h5 eyebrow">{component ? names.get(component.id) : 'Inspect a resistor'}</h2>{component ? <dl className="ce-readings"><div><dt>Resistance</dt><dd>{f(component.resistance)} Ω</dd></div><div><dt>Voltage drop</dt><dd>{component.voltage === null ? 'Indeterminate' : `${f(component.voltage)} V`}</dd></div><div><dt>Current</dt><dd>{component.current === null ? 'Indeterminate' : `${f(component.current)} A`}</dd></div></dl> : <p>Select a resistor to inspect it.</p>}</section>
   </>
 
   function renderPart(part: Resistor) {
-    const p = position(part)
-    return <g key={part.id} transform={`translate(${p.x} ${p.y})`} style={part.id === movingId ? { opacity: 0 } : undefined} className={`ce-resistor ${selected === part.id ? 'ce-resistor--selected' : ''}`} role="button" tabIndex={0} aria-label={`${names.get(part.id)}, ${f(part.resistance)} ohms. Drag to move or press Delete to remove.`} aria-pressed={selected === part.id} onPointerDown={e => startDrag(e, { kind: 'move', id: part.id })} {...dragEvents} onClick={e => { e.stopPropagation(); setSelected(part.id); setSelectedWire(null) }} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelected(part.id); setSelectedWire(null) } else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteEdge(part.id) } }}>
-      <g transform={`rotate(${p.angle})`}><rect className="ce-resistor-body" x={-p.length / 2} y="-15" width={p.length} height="30" /><path d={`M ${-p.length / 4} -14 V 14 M ${p.length / 4} -14 V 14`} className="ce-bands" /></g>
+    const p = position(part), shorted = diagnostics.shortEdges.has(part.id)
+    return <g key={part.id} data-resistor-id={part.id} transform={`translate(${p.x} ${p.y})`} style={part.id === movingId ? { opacity: 0 } : undefined} className={`ce-resistor ${selected === part.id ? 'ce-resistor--selected' : ''} ${shorted ? 'ce-resistor--short' : ''}`} role="button" tabIndex={0} aria-label={`${names.get(part.id)}, ${f(part.resistance)} ohms${shorted ? ', on the short circuit path' : ''}. Select, then use Delete to remove.`} aria-pressed={selected === part.id} onPointerDown={e => startDrag(e, { kind: 'move', id: part.id })} {...dragEvents} onFocus={() => { setSelected(part.id); setSelectedWire(null) }} onClick={e => { e.stopPropagation(); selectEdge(part.id) }} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectEdge(part.id) } else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteEdge(part.id) } }}>
+      <g transform={`rotate(${p.angle})`}><rect className="ce-resistor-hit" x={-p.length / 2 - 14} y="-27" width={p.length + 28} height="54" /><rect className="ce-resistor-body" x={-p.length / 2} y="-15" width={p.length} height="30" /><path d={`M ${-p.length / 4} -14 V 14 M ${p.length / 4} -14 V 14`} className="ce-bands" /></g>
       <text x={p.vertical ? 35 : 0} y={p.vertical ? -8 : -29} textAnchor={p.vertical ? 'start' : 'middle'} className="ce-svg-label">{names.get(part.id)}</text><text x={p.vertical ? 35 : 0} y={p.vertical ? 20 : 44} textAnchor={p.vertical ? 'start' : 'middle'} className="ce-svg-label">{f(part.resistance)} Ω</text>
     </g>
   }
-  return <main className="page ce-page"><div className="container container--wide"><Link className="back-link" to="/physics">Physics widgets</Link><header className="ce-heading"><div><p className="eyebrow">Electricity · Interactive workbench</p><h1 className="h1">Circuit Explorer</h1><p className="lead">Draw the wires. Build your circuit.</p></div><button className="btn" onClick={() => { setCircuit(initialCircuit()); setSelected('r1'); setSelectedWire(null); setVoltage(9); setVoltageInput('9'); setError(''); setVoltageError(''); setArmed(null); cancelWire(); clearDrag(); setMessage('Reset to a battery and one unconnected 10 Ω resistor. Draw your wires to begin.') }}>Reset circuit</button></header>
+  return <main className="page ce-page"><div className="container container--wide"><Link className="back-link" to="/physics">Physics widgets</Link><header className="ce-heading"><div><p className="eyebrow">Electricity · Interactive workbench</p><h1 className="h1">Circuit Explorer</h1><p className="lead">Draw the wires. Build your circuit.</p></div></header>
     <WidgetShell controls={controls} info={info} className="ce-shell">
       <section className="panel ce-board-panel"><div className="ce-board-heading"><h2 className="h5 eyebrow">Your circuit</h2><span className="ce-live">{readings.shorted ? 'Short circuit' : readings.current === 0 ? 'Circuit open' : 'Circuit connected'}</span></div>
-        <div ref={boardRef} className={`ce-board ${placementActive ? 'ce-board--placing' : ''} ${wireStart ? 'ce-board--drawing' : ''}`}><svg ref={svgRef} viewBox={`0 0 ${BOARD_WIDTH} ${BOARD_HEIGHT}`} preserveAspectRatio="xMidYMid meet" role="group" tabIndex={0} aria-label={`Circuit board. ${resistors.length} resistors. Draw straight wires with pointer gestures, or arrow keys and Enter.`}
+        <div className="ce-selection-bar" aria-label="Selected component"><span aria-live="polite">{selectionLabel ? `${selectionLabel} selected` : 'Click a resistor or wire to select it'}</span><button type="button" className="btn ce-delete-button" disabled={!selectedEdge} onClick={() => selectedEdge && deleteEdge(selectedEdge.id)}>{selectionLabel ? `Delete ${selectionLabel}` : 'Delete selection'}</button></div>
+        <div id="ce-circuit-status" className={`ce-circuit-status ${readings.shorted ? 'ce-circuit-status--short' : readings.current === 0 ? 'ce-circuit-status--open' : 'ce-circuit-status--connected'}`} role="status">
+          <div><strong>{readings.shorted ? 'Short circuit' : readings.current === 0 ? 'Open circuit' : 'Circuit connected'}</strong><span>{readings.shorted ? 'The amber dashed path bypasses the resistance.' : readings.current === 0 ? 'Connect the red-ringed terminals to complete a path through the battery.' : diagnostics.openNodes.size ? 'Current flows. Red rings mark remaining unconnected terminals.' : 'Current flows through the completed circuit.'}</span></div>
+          {shortingEdge && <button className="btn" onClick={() => { selectEdge(shortingEdge.id); svgRef.current?.querySelector<SVGElement>(`[${shortingEdge.kind === 'wire' ? 'data-wire-id' : 'data-resistor-id'}="${shortingEdge.id}"]`)?.focus() }}>Select shorting part</button>}
+        </div>
+        <div ref={boardRef} className={`ce-board ${placementActive ? 'ce-board--placing' : ''} ${wireStart ? 'ce-board--drawing' : ''}`}><svg ref={svgRef} viewBox={`0 0 ${BOARD_WIDTH} ${BOARD_HEIGHT}`} preserveAspectRatio="xMidYMid meet" role="group" tabIndex={0} aria-label={`Circuit board. ${resistors.length} resistors. Drag to draw; click to select.`} aria-describedby="ce-board-help ce-circuit-status"
           onPointerDown={pointerDownWire} onPointerMove={pointerMoveWire} onPointerUp={pointerUpWire} onPointerCancel={cancelWire} onLostPointerCapture={() => { if (wireGestureRef.current) cancelWire() }}
-          onClick={e => { if (armed !== null && !dragRef.current?.moved) commit(armed, nearestWire(circuit, svgPoint({ x: e.clientX, y: e.clientY }))) }}
+          onClick={e => { if (armed !== null && !dragRef.current?.moved) commit(armed, svgPoint({ x: e.clientX, y: e.clientY })) }}
           onKeyDown={e => {
-            if (e.key === 'Escape') { cancelWire(); setArmed(null); setHover(null); return }
+            if (e.key === 'Escape') { cancelWire(); clearDrag(); setArmed(null); setHover(null); return }
             if (e.target !== e.currentTarget) return
             if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
               e.preventDefault(); const p = wireCursor ?? wireStart ?? { x: 440, y: 320 }
               setWireCursor(anchorAt(circuit, { x: p.x + (e.key === 'ArrowLeft' ? -GRID : e.key === 'ArrowRight' ? GRID : 0), y: p.y + (e.key === 'ArrowUp' ? -GRID : e.key === 'ArrowDown' ? GRID : 0) }))
             } else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); activateWire(wireCursor ?? { x: 440, y: 320 }) }
+            else if ((e.key === 'Delete' || e.key === 'Backspace') && selectedEdge) { e.preventDefault(); deleteEdge(selectedEdge.id) }
           }}>
-          <title>Fixed circuit workbench with manually drawn straight wires</title>
+          <title>Fixed circuit workbench: drag wires, place resistors anywhere, click to select and delete</title>
           {displayed.edges.map(edge => {
             const d = edge.points.map((p, i) => `${i ? 'L' : 'M'} ${p.x} ${p.y}`).join(' ')
-            return <g key={edge.id}><path d={d} className="ce-wire-halo" /><path d={d} className={`ce-wire ${selectedWire === edge.id ? 'ce-wire--selected' : ''}`} />{edge.kind === 'wire' && <path d={d} className="ce-wire-hit" role="button" tabIndex={0} aria-label={`Wire ${edge.id}. Press Delete to remove.`} onFocus={() => setSelectedWire(edge.id)} onClick={e => { if (armed !== null) { e.stopPropagation(); commit(armed, { kind: 'wire', edge: edge.id, point: svgPoint({ x: e.clientX, y: e.clientY }) }) } }} onKeyDown={e => { if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteEdge(edge.id) } else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); const a = edge.points[0], b = edge.points[edge.points.length - 1]; activateWire({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }) } }} />}</g>
+            const shorted = diagnostics.shortEdges.has(edge.id)
+            return <g key={edge.id} className="ce-edge"><path d={d} className="ce-wire-halo" />{selectedWire === edge.id && <path d={d} className="ce-selection-halo" />}<path d={d} className={`ce-wire ${shorted ? 'ce-wire--short' : ''} ${selectedWire === edge.id ? 'ce-wire--selected' : ''}`} />{edge.kind === 'wire' && <path d={d} className="ce-wire-hit" data-wire-id={edge.id} vectorEffect="non-scaling-stroke" role="button" tabIndex={0} aria-label={`Wire ${edge.id}${shorted ? ', on the short circuit path' : ''}. Select, then Delete to remove.`} aria-pressed={selectedWire === edge.id} onFocus={() => { setSelectedWire(edge.id); setSelected(null) }} onClick={e => { e.stopPropagation(); if (armed !== null) commit(armed, svgPoint({ x: e.clientX, y: e.clientY })); else if (e.detail === 0) selectEdge(edge.id) }} onKeyDown={e => { if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteEdge(edge.id) } else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectEdge(edge.id) } }} />}</g>
           })}
           <path d="M 80 240 V 267 M 80 293 V 320" className="ce-wire ce-battery-lead" /><path d="M 55 267 H 105 M 65 293 H 95" className="ce-battery" /><text x="30" y="252" className="ce-svg-label">+</text><text x="30" y="315" className="ce-svg-label">−</text><text x="24" y="360" className="ce-svg-label">{f(voltage)} V</text>
-          {sites.map((site, i) => <g key={`${site.edge}-${i}`} className={`ce-wire-site ${placementActive ? 'ce-wire-site--active' : ''}`} role="button" tabIndex={0} aria-label={`Insert resistor on wire ${i + 1}`} transform={`translate(${site.point.x} ${site.point.y})`} onClick={e => { if (armed !== null) { e.stopPropagation(); commit(armed, site) } }} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (armed !== null) commit(armed, site); else activateWire(site.point) } }}><circle r="14" className="ce-hit-target" /><circle r="5" className="ce-site-dot" /></g>)}
-          {displayed.nodes.map(n => <g key={n.id} className={`ce-junction ${wireStart && Math.hypot(n.x - wireStart.x, n.y - wireStart.y) < 1 ? 'ce-junction--selected' : ''}`} transform={`translate(${n.x} ${n.y})`} role="button" tabIndex={0} aria-label={`${n.id === circuit.positive ? 'Battery positive terminal' : n.id === circuit.negative ? 'Battery negative terminal' : `Terminal ${nodes.get(n.id)}`}. Enter selects a wire endpoint.`} onClick={e => { if (e.detail === 0) { e.stopPropagation(); activateWire(n) } }} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); activateWire(n) } }}><circle r="14" className="ce-hit-target" /><circle r="6" className="ce-junction-dot" /><text x="10" y="-12" className="ce-junction-label">{nodes.get(n.id)}</text></g>)}
+          {sites.map((site, i) => <g key={`${site.edge}-${i}`} data-wire-id={site.edge} className={`ce-wire-site ${placementActive ? 'ce-wire-site--active' : ''}`} role="button" tabIndex={0} aria-label={`Wire ${i + 1} insertion point`} transform={`translate(${site.point.x} ${site.point.y})`} onClick={e => { e.stopPropagation(); if (armed !== null) commit(armed, site.point); else if (e.detail === 0) selectEdge(site.edge) }} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (armed !== null) commit(armed, site.point); else selectEdge(site.edge) } }}><circle r="14" className="ce-hit-target" /><circle r="5" className="ce-site-dot" /></g>)}
+          {displayed.nodes.map(n => {
+            const open = diagnostics.openNodes.has(n.id), shorted = diagnostics.shortNodes.has(n.id)
+            return <g key={n.id} data-node-id={n.id} className={`ce-junction ${wireStart && Math.hypot(n.x - wireStart.x, n.y - wireStart.y) < 1 ? 'ce-junction--selected' : ''} ${open ? 'ce-junction--open' : ''} ${shorted ? 'ce-junction--short' : ''}`} transform={`translate(${n.x} ${n.y})`} role="button" tabIndex={0} aria-label={`${n.id === circuit.positive ? 'Battery positive terminal' : n.id === circuit.negative ? 'Battery negative terminal' : `Terminal ${nodes.get(n.id)}`}${open ? ', unconnected' : ''}${shorted ? ', short circuit path' : ''}. Drag to draw a wire, or Enter to choose a keyboard endpoint.`} onClick={e => { if (e.detail === 0) { e.stopPropagation(); activateWire(n) } }} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); activateWire(n) } }}><circle r="18" className="ce-hit-target" />{open && <circle r="13" className="ce-open-terminal" />}<circle r="6" className="ce-junction-dot" /><text x="15" y="-15" className="ce-junction-label">{nodes.get(n.id)}</text><title>{open ? 'Unconnected terminal' : shorted ? 'Short circuit path' : 'Connected junction'}</title></g>
+          })}
           {renderedParts.map(renderPart)}
           {wireStart && wireCursor && <g className="ce-wire-draft"><line x1={wireStart.x} y1={wireStart.y} x2={wireCursor.x} y2={wireCursor.y} /><circle cx={wireCursor.x} cy={wireCursor.y} r="7" /></g>}
-          {!wireStart && wireCursor && <circle cx={wireCursor.x} cy={wireCursor.y} r="7" className="ce-keyboard-cursor" />}
-          {hover && placementActive && <g className="ce-placement-preview" transform={`translate(${hover.point.x} ${hover.point.y})`}><rect x="-42" y="-19" width="84" height="38" /><text textAnchor="middle" y="6">Insert</text></g>}
-        </svg></div><p className="ce-status" role="status">{message}</p><div className="ce-installed" aria-label="Installed resistors">{resistors.map(r => <button key={r.id} className={`btn ${selected === r.id ? 'ce-selected' : ''}`} aria-pressed={selected === r.id} onClick={() => { setSelected(r.id); setSelectedWire(null) }} onKeyDown={e => { if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteEdge(r.id) } }}>{names.get(r.id)} · {f(r.resistance)} Ω</button>)}</div><p className="helper-text">Draw one straight segment at a time. Drag a resistor off the board to delete it. Moving a resistor never draws or stretches wires.</p>
+          {!wireStart && wireCursor && armed === null && <circle cx={wireCursor.x} cy={wireCursor.y} r="7" className="ce-keyboard-cursor" />}
+          {placementPoint && placementActive && <g className="ce-placement-preview" transform={`translate(${previewOnWire?.point.x ?? placementPoint.x} ${previewOnWire?.point.y ?? placementPoint.y})`}><rect x="-42" y="-19" width="84" height="38" /><text textAnchor="middle" y="6">{previewOnWire ? 'Insert' : 'Place'}</text></g>}
+        </svg></div><p className="ce-status" role="status">{message}</p><div className="ce-installed" aria-label="Installed resistors">{resistors.map(r => <button key={r.id} className={`btn ${selected === r.id ? 'ce-selected' : ''}`} aria-pressed={selected === r.id} onClick={() => selectEdge(r.id)} onKeyDown={e => { if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteEdge(r.id) } }}>{names.get(r.id)} · {f(r.resistance)} Ω</button>)}</div><p className="helper-text" id="ce-board-help">Drag to draw straight wires; click to select a wire or resistor. Keyboard and assistive controls: Enter chooses wire endpoints, arrows move the board cursor, and Delete removes the selected item.</p>
       </section>
       <Calculations circuit={circuit} voltage={voltage} names={names} />
     </WidgetShell><p className="ce-model-note muted">Ideal components. Heating and battery limits are not modeled.</p>
