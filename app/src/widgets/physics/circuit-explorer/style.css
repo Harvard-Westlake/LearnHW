@@ -1,0 +1,125 @@
+.ce-page { --ce-wire: var(--hw-secondary-black, #4d4d4d); }
+.ce-heading { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.ce-heading .h1 { text-align: left; margin: .3rem 0; }
+.ce-heading .lead { margin-top: .4rem; }
+.ce-page .ce-selected { background: var(--hw-brand-black, #000); color: white; border-color: var(--hw-brand-black, #000); }
+.ce-shell.widget-shell { grid-template-columns: 250px minmax(0, 1fr) 260px; }
+.ce-shell .panel { padding: 1rem; margin: 0; }
+.ce-parts { display: grid; gap: .5rem; }
+.ce-part { display: flex; align-items: center; gap: .5rem; border: 1px solid var(--hw-border); padding: .5rem; cursor: grab; touch-action: none; user-select: none; }
+.ce-part strong { flex: 1; font-size: 1rem; }
+.ce-part .btn { padding: .25rem .5rem; min-width: auto; }
+.ce-part-symbol { color: var(--hw-brand-red, #da0016); font-family: monospace; font-size: 1.2rem; }
+.ce-custom { margin-top: 1rem; }
+.ce-page input, .ce-page select { min-width: 0; width: 100%; }
+.ce-error { color: var(--hw-brand-red, #da0016); font-size: .9rem; }
+.ce-board-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem; margin-bottom: 1rem; }
+.ce-board-heading h2 { margin: 0; }
+.ce-live { font-family: monospace; font-size: .875rem; }
+.ce-board { overflow: hidden; height: 560px; width: 100%; box-sizing: border-box; border: 1px solid var(--hw-border); background-color: var(--hw-surface, #fff); background-image: radial-gradient(#d7d7d7 .8px, transparent .8px); background-size: 16px 16px; }
+.ce-board--placing { outline: 3px solid var(--hw-brand-gold, #eda300); outline-offset: -3px; }
+.ce-board svg { width: 100%; height: 100%; min-width: 0; display: block; touch-action: none; outline-offset: -3px; }
+.ce-wire { stroke: var(--ce-wire); stroke-width: 4; fill: none; stroke-linecap: square; }
+.ce-battery { stroke: var(--hw-brand-red, #da0016); stroke-width: 6; }
+.ce-svg-label { font-size: 19px; font-family: inherit; font-weight: 650; fill: var(--hw-brand-black, #000); }
+.ce-svg-note { font-size: 17px; fill: var(--ce-wire); }
+.ce-resistor { cursor: grab; outline: none; touch-action: none; user-select: none; }
+.ce-drag-preview { position: fixed; z-index: 1200; pointer-events: none; transform: translate(-50%, -50%); padding: .6rem 1rem; border: 2px solid var(--hw-brand-red); background: white; font-weight: 700; box-shadow: 4px 4px 0 #0002; white-space: nowrap; }
+.ce-resistor-body { fill: #fbe2a8; stroke: var(--ce-wire); stroke-width: 3; }
+.ce-resistor--selected .ce-resistor-body, .ce-resistor:focus .ce-resistor-body { stroke: var(--hw-brand-red, #da0016); stroke-width: 5; }
+.ce-resistor:focus .ce-resistor-body { stroke-dasharray: 5 3; }
+.ce-bands { stroke: var(--hw-brand-red, #da0016); stroke-width: 5; }
+.ce-placement-preview { pointer-events: none; }
+.ce-placement-preview rect { stroke: var(--hw-brand-red, #da0016); stroke-width: 2; stroke-dasharray: 5 5; fill: white; }
+.ce-placement-preview text { font-size: 17px; font-weight: 600; fill: var(--hw-brand-red, #da0016); }
+.ce-status { min-height: 3em; padding: .75rem; background: var(--hw-secondary-blue-20, #e0edf8); font-size: 1rem; }
+.ce-installed { display: flex; flex-wrap: wrap; gap: .4rem; }
+.ce-installed .btn { font-size: .9rem; }
+.ce-shell .metrics-grid { display: grid; grid-template-columns: 1fr; gap: .8rem; }
+.ce-shell .metric { display: flex; flex-direction: column; }
+.ce-shell .metric__label { font-size: .875rem; }
+.ce-shell .metric__value { font-size: 1.7rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ce-readings { margin-bottom: 0; }
+.ce-readings > div { display: flex; justify-content: space-between; gap: .5rem; padding: .4rem 0; border-bottom: 1px solid var(--hw-border); }
+.ce-readings dt { font-size: .9rem; }
+.ce-readings dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.ce-shell .ce-calculations { margin-top: 1rem; }
+.ce-calculations summary { cursor: pointer; font-weight: 650; font-size: 1rem; }
+.ce-open { font-weight: 600; }
+.ce-model-note { margin-top: 1.5rem; font-size: .9rem; }
+.ce-cancel { margin-top: .75rem; }
+@media (max-width: 1200px) { .ce-shell.widget-shell { grid-template-columns: 230px minmax(0, 1fr); grid-template-areas: 'controls main' 'info main'; } }
+@media (max-width: 760px) { .ce-shell.widget-shell { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'main' 'controls' 'info'; } .ce-heading .h1 { font-size: 2rem; } .ce-board-panel { padding: .5rem !important; } .ce-shell .metric__value { font-size: 1.5rem; } }
+/* Explicit connection points remain visible on every side of the loop. */
+.ce-wire-halo { stroke: white; stroke-width: 11; fill: none; stroke-linejoin: round; }
+.ce-wire-hit { stroke: transparent; stroke-width: 44; fill: none; pointer-events: stroke; cursor: pointer; }
+.ce-hit-target { fill: transparent; stroke: none; }
+.ce-wire-site, .ce-junction { cursor: pointer; outline: none; }
+.ce-site-dot { fill: white; stroke: var(--hw-brand-red); stroke-width: 2; }
+.ce-wire-site--active .ce-site-dot { fill: var(--hw-brand-gold); stroke-width: 3; }
+.ce-wire-site:focus .ce-site-dot, .ce-wire-site:hover .ce-site-dot { r: 9; stroke-width: 3; }
+.ce-junction-dot { fill: var(--ce-wire); stroke: white; stroke-width: 2; }
+.ce-junction--selected .ce-junction-dot, .ce-junction:focus .ce-junction-dot { fill: var(--hw-brand-red); stroke: var(--hw-brand-gold); stroke-width: 3; r: 8; }
+.ce-junction-label { fill: var(--hw-secondary-black); font-size: 16px; font-weight: 600; paint-order: stroke; stroke: white; stroke-width: 4; }
+.ce-calculation-body { margin-top: 1.25rem; display: grid; gap: 1.5rem; }
+.ce-calculation-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid var(--hw-border); background: var(--hw-secondary-blue-20); }
+.ce-calculation-summary > div { padding: 1rem; text-align: center; overflow-x: auto; }
+.ce-calculation-summary > div + div { border-left: 1px solid var(--hw-border); }
+.ce-calculations .katex-display { margin: .65rem 0; overflow-x: auto; overflow-y: hidden; padding: .3rem 0; }
+.ce-calculations .katex-display > .katex { white-space: nowrap; }
+.ce-reduction-list { display: grid; gap: .8rem; }
+.ce-reduction { border: 1px solid var(--hw-border); border-left: 3px solid var(--hw-brand-gold); padding: .9rem 1rem; }
+.ce-reduction > div:first-child { display: flex; gap: .75rem; align-items: center; flex-wrap: wrap; }
+.ce-group-kind { font-size: .875rem; color: var(--hw-secondary-black); }
+.ce-method-note, .ce-ohms-law { padding: 1rem; background: var(--hw-secondary-khaki-20); border: 1px solid var(--hw-border); }
+.ce-table-scroll { overflow-x: auto; }
+.ce-measurement-table { width: 100%; border-collapse: collapse; font-size: 1rem; font-variant-numeric: tabular-nums; }
+.ce-measurement-table caption { text-align: left; font-size: .875rem; color: var(--hw-secondary-black); margin-bottom: .6rem; }
+.ce-measurement-table td, .ce-measurement-table th { padding: .7rem; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--hw-border); }
+.ce-measurement-table thead { background: var(--hw-secondary-blue-20); }
+@media (max-width: 600px) { .ce-calculation-summary { grid-template-columns: 1fr; } .ce-calculation-summary > div + div { border-left: 0; border-top: 1px solid var(--hw-border); } }
+
+.ce-board--drawing { cursor: crosshair; }
+.ce-wire--selected { stroke: var(--hw-brand-red); }
+.ce-wire-hit:focus { outline: none; stroke: var(--hw-brand-red-20); }
+.ce-wire-draft { pointer-events: none; }
+.ce-wire-draft line { stroke: var(--hw-brand-red); stroke-width: 3; stroke-dasharray: 7 5; }
+.ce-wire-draft circle, .ce-keyboard-cursor { fill: white; stroke: var(--hw-brand-red); stroke-width: 3; pointer-events: none; }
+
+/* Keep controls large and state understandable without relying on color. */
+.ce-page .btn { min-height: 44px; }
+.ce-voltage-form { flex: 1 1 250px; max-width: 420px; }
+.ce-voltage-row { display: flex; gap: .5rem; }
+.ce-voltage-row input { min-width: 80px; width: 130px; min-height: 44px; }
+.ce-voltage-row .btn { white-space: nowrap; }
+.ce-selection-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .6rem; padding: .75rem; background: var(--hw-secondary-blue-20); border: 1px solid var(--hw-border); margin-bottom: .75rem; font-size: 1rem; }
+.ce-delete-button { border: 2px solid #991b1b; color: #991b1b; font-weight: 700; }
+.ce-delete-button:not(:disabled):hover { background: #991b1b; color: white; }
+.ce-selection-halo { fill: none; stroke: #1d4ed8; stroke-width: 16; stroke-opacity: .22; pointer-events: none; }
+.ce-resistor-hit { fill: transparent; stroke: none; }
+.ce-resistor--selected .ce-resistor-body { stroke: #1d4ed8; stroke-width: 5; }
+.ce-edge:hover .ce-wire { stroke-width: 6; }
+.ce-wire--selected { stroke: #1d4ed8; stroke-width: 6; }
+.ce-wire--short { stroke: #a34b00; stroke-width: 6; stroke-dasharray: 10 5; }
+.ce-wire--short.ce-wire--selected { stroke: #a34b00; stroke-width: 7; }
+.ce-resistor--short .ce-resistor-body { fill: #fff0b3; stroke: #a34b00; stroke-width: 5; stroke-dasharray: 7 3; }
+.ce-resistor--short.ce-resistor--selected .ce-resistor-body { stroke: #1d4ed8; }
+.ce-open-terminal { fill: none; stroke: #b91c1c; stroke-width: 3; stroke-dasharray: 4 3; pointer-events: none; }
+.ce-junction--open .ce-junction-dot { fill: #b91c1c; }
+.ce-junction--short .ce-junction-dot { fill: #a34b00; stroke: white; stroke-width: 2; }
+.ce-junction:focus-visible .ce-junction-dot, .ce-wire-site:focus-visible .ce-site-dot { stroke: #1d4ed8; stroke-width: 4; }
+.ce-board svg:focus-visible { outline: 3px solid #1d4ed8; }
+.ce-page button:focus-visible, .ce-page input:focus-visible { outline: 3px solid #1d4ed8; outline-offset: 3px; }
+.ce-circuit-status { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; padding: .75rem 1rem; margin-bottom: .75rem; border: 1px solid; border-left-width: 5px; font-size: 1rem; }
+.ce-circuit-status > div { display: flex; flex-direction: column; gap: .2rem; flex: 1 1 200px; }
+.ce-circuit-status--open { background: #fff1f2; color: #881337; border-color: #b91c1c; }
+.ce-circuit-status--short { background: #fffbeb; color: #78350f; border-color: #a34b00; }
+.ce-circuit-status--connected { background: #f0fdf4; color: #14532d; border-color: #15803d; }
+@media (max-width: 600px) { .ce-voltage-form { max-width: none; } .ce-voltage-row input { flex: 1; } }
+
+.ce-voltage-panel .ce-voltage-form { max-width: none; }
+.ce-voltage-panel .ce-voltage-row { flex-wrap: wrap; }
+.ce-voltage-panel .ce-voltage-row input { flex: 1 1 80px; width: auto; }
+.ce-voltage-panel .ce-voltage-row .btn { flex: 1 1 auto; }
+.ce-diagram-actions { display: flex; justify-content: flex-start; }
+.ce-reset-button { width: 100%; }
