@@ -424,18 +424,23 @@ export default function TaylorSeriesExplorer() {
           <div
             className="xp-equation-strip xp-equation-strip--wrap"
             role="math"
-            aria-label="f of a, plus f prime of a times x minus a, plus f double prime of a over two factorial times the square of x minus a, plus higher-order terms"
+            aria-label="f of a, plus f prime of a times x minus a, plus f double prime of a over two factorial times the square of x minus a, plus f triple prime of a over three factorial times the cube of x minus a, plus higher-order terms, equals the sum from n equals zero to infinity of the nth derivative of f at a divided by n factorial, times x minus a raised to the nth power"
           >
             <Tex tex="f(a)" />
             <Tex tex="{}+f'(a)(x-a)" />
             <Tex tex="{}+\frac{f''(a)}{2!}(x-a)^2" />
+            <Tex tex="{}+\frac{f'''(a)}{3!}(x-a)^3" />
             <Tex tex="{}+\cdots" />
+            <Tex tex="\displaystyle {}= \sum_{n=0}^{\infty} \frac{f^{(n)}(a)}{n!}(x-a)^n" />
           </div>
-          <p>At the center, the constant term matches the function’s value, the linear term matches its slope, and the quadratic term matches its second derivative.</p>
           <p>
-            Stopping at a chosen order gives a <strong>Taylor polynomial</strong>. This lets you estimate the
-            function’s value near the center with simpler calculations. Some calculators use this approach to
-            compute values such as <Tex tex="\sin x" />.
+            Here, <Tex tex="f^{(0)}(a) = f(a)" />. The cubic Taylor polynomial matches the function’s value, slope,
+            second derivative, and third derivative at the center.
+          </p>
+          <p>
+            Keeping finitely many terms gives a <strong>Taylor polynomial</strong>, which lets you estimate the
+            function’s value near the center with simple arithmetic. For example, the quadratic Taylor polynomial
+            for <Tex tex="e^x" /> centered at zero is <Tex tex="1+x+\frac{x^2}{2}" />, giving <Tex tex="e^{0.1}\approx 1.105" />.
           </p>
         </section>
       </div>
