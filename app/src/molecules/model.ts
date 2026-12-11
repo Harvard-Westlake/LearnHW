@@ -75,6 +75,41 @@ export const usedCapacity = (atomId: string, bonds: Bond[]) => bonds.reduce(
   (sum, bond) => sum + (bond.a === atomId || bond.b === atomId ? bond.kind === 'ionic' ? 1 : bond.order : 0), 0,
 )
 
+// Ionic connectors are schematic neighbors, not shared electron pairs. A
+// completed formula unit can still be extended by dragging in more ions.
+export function ionicGroupCharge(atoms: Atom[], bonds: Bond[]): number | null {
+  if (!bonds.some(bond => bond.kind === 'ionic' && atoms.some(atom => atom.id === bond.a || atom.id === bond.b))) return null
+  return atoms.reduce((total, atom) => {
+    if (isMetal(atom.symbol)) return total + (element(atom.symbol).charge ?? 0)
+    return total + (ionicCharge(atom, bonds) ?? 0)
+  }, 0)
+}
+
+export function canExtendIonicGroup(atoms: Atom[], bonds: Bond[]): boolean {
+  return atoms.some(atom =>
+    bonds.some(bond => bond.kind === 'ionic' && (bond.a === atom.id || bond.b === atom.id))
+    && usedCapacity(atom.id, bonds) < element(atom.symbol).capacity
+    && ELEMENTS.some(candidate => connectionKind(atom, candidate) === 'ionic'),
+  )
+}
+
+export function ionicFormulaUnit(atoms: Atom[], bonds: Bond[]): string | null {
+  const ids = new Set(atoms.map(atom => atom.id))
+  const internal = bonds.filter(bond => ids.has(bond.a) && ids.has(bond.b))
+  if (!internal.length || internal.some(bond => bond.kind !== 'ionic') || ionicGroupCharge(atoms, internal) !== 0) return null
+  const counts = new Map<string, number>()
+  atoms.forEach(atom => counts.set(atom.symbol, (counts.get(atom.symbol) ?? 0) + 1))
+  const gcd = (a: number, b: number): number => b ? gcd(b, a % b) : a
+  const divisor = [...counts.values()].reduce(gcd)
+  const taken = new Map<string, number>()
+  const reduced = atoms.filter(atom => {
+    const current = taken.get(atom.symbol) ?? 0
+    taken.set(atom.symbol, current + 1)
+    return current < counts.get(atom.symbol)! / divisor
+  })
+  return formula(reduced)
+}
+
 export function connectionKind(a: Pick<Atom, 'symbol'>, b: Pick<Atom, 'symbol'>): Bond['kind'] | null {
   const ea = element(a.symbol), eb = element(b.symbol)
   if (!ea.capacity || !eb.capacity) return null
@@ -194,9 +229,25 @@ export function removeMolecule(workspace: Workspace, atomId: string): Workspace 
   }
 }
 
-export function formula(atoms: Atom[]): string {
+export function formula(atoms: Atom[], bonds: Bond[] = []): string {
   const counts = new Map<string, number>()
   atoms.forEach(atom => counts.set(atom.symbol, (counts.get(atom.symbol) ?? 0) + 1))
+  const atomById = new Map(atoms.map(atom => [atom.id, atom]))
+  // Group only an O shown as −1 that has a single covalent bond to H.
+  const hydroxideOxygens = new Set<string>()
+  for (const oxygen of atoms.filter(atom => atom.symbol === 'O')) {
+    if (ionicCharge(oxygen, bonds) !== -1) continue
+    const attached = bonds.filter(bond => bond.a === oxygen.id || bond.b === oxygen.id)
+    if (attached.some(bond => bond.kind === 'covalent' && bond.order === 1
+      && atomById.get(bond.a === oxygen.id ? bond.b : bond.a)?.symbol === 'H')) {
+      hydroxideOxygens.add(oxygen.id)
+    }
+  }
+  const hydroxideCount = hydroxideOxygens.size
+  if (hydroxideCount) {
+    counts.set('O', counts.get('O')! - hydroxideCount)
+    counts.set('H', counts.get('H')! - hydroxideCount)
+  }
   const symbols = [...counts.keys()]
   const metals = symbols.filter(isMetal)
   const ordered = counts.has('C')
@@ -206,7 +257,9 @@ export function formula(atoms: Atom[]): string {
       : counts.has('N') && counts.has('H') && symbols.length === 2
         ? ['N', 'H']
         : counts.has('H') ? ['H', ...symbols.filter(s => s !== 'H').sort()] : symbols.sort()
-  return ordered.filter(s => counts.has(s)).map(s => s + (counts.get(s)! > 1 ? String(counts.get(s)).replace(/\d/g, digit => '₀₁₂₃₄₅₆₇₈₉'[Number(digit)]) : '')).join('')
+  const subscript = (count: number) => String(count).replace(/\d/g, digit => '₀₁₂₃₄₅₆₇₈₉'[Number(digit)])
+  const rest = ordered.filter(s => counts.get(s)).map(s => s + (counts.get(s)! > 1 ? subscript(counts.get(s)!) : '')).join('')
+  return rest + (hydroxideCount > 1 ? `(OH)${subscript(hydroxideCount)}` : hydroxideCount ? 'OH' : '')
 }
 
 export function knownCompound(atoms: Atom[], bonds: Bond[]) { return matchCatalog(atoms, bonds) }

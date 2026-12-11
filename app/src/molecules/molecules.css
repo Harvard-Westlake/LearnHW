@@ -56,6 +56,7 @@
 .mb-bond .mb-bond-hit { stroke: transparent; stroke-width: 22; }
 .mb-bond text { font: 700 13px var(--hw-font-sans); fill: #a50011; pointer-events: none; paint-order: stroke; stroke: white; stroke-width: 4px; }
 .mb-model-label text { font: 700 19px var(--hw-font-sans); fill: #222; pointer-events: none; paint-order: stroke; stroke: white; stroke-width: 5px; }
+.mb-model-label .mb-model-detail { font: 600 13px var(--hw-font-sans); fill: #8f0010; }
 .mb-drag-line { stroke: var(--hw-brand-red); stroke-width: 3; stroke-dasharray: 7 5; pointer-events: none; }
 .mb-status { margin-top: .7rem; min-height: 2.5rem; padding: .65rem .8rem; border-left: 4px solid var(--hw-brand-red); background: var(--hw-brand-red-20); font-size: .95rem; }
 .mb-guide-details summary { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-height: 30px; list-style: none; cursor: pointer; font-size: 1.1rem; font-weight: 700; }

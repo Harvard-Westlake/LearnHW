@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type DragEvent, type PointerEvent } from 'react'
 import { useLocation } from 'react-router-dom'
-import { ELEMENTS, components, connect, connectOverlappingAtoms, connectionKind, element, formula, ionicCharge, isMetal, knownCompound, removeMolecule, restoreWorkspace, usedCapacity, type Atom, type Bond, type Element, type Workspace } from './model'
+import { CATALOG } from './catalog'
+import { ELEMENTS, canExtendIonicGroup, components, connect, connectOverlappingAtoms, connectionKind, element, formula, ionicCharge, ionicFormulaUnit, ionicGroupCharge, isMetal, knownCompound, removeMolecule, restoreWorkspace, usedCapacity, type Atom, type Bond, type Element, type Workspace } from './model'
 import './molecules.css'
 
 const STORAGE_KEY = 'learnhwmolecules.workspace.v1'
@@ -197,6 +198,8 @@ export default function MoleculeBuilder() {
 
   const selectedAtom = selected?.type === 'atom' ? workspace.atoms.find(atom => atom.id === selected.id) : null
   const selectedBond = selected?.type === 'bond' ? workspace.bonds.find(bond => bond.id === selected.id) : null
+  const selectedIsIon = !!selectedAtom && workspace.bonds.some(bond => bond.kind === 'ionic' && (bond.a === selectedAtom.id || bond.b === selectedAtom.id))
+  const selectedIonCanExtend = !!selectedAtom && selectedIsIon && usedCapacity(selectedAtom.id, workspace.bonds) < element(selectedAtom.symbol).capacity && ELEMENTS.some(item => connectionKind(selectedAtom, item) === 'ionic')
   const hasOpenBond = !!selectedAtom && usedCapacity(selectedAtom.id, workspace.bonds) < element(selectedAtom.symbol).capacity
   const compatibleSymbols = new Set(hasOpenBond && selectedAtom ? ELEMENTS.filter(item => connectionKind(selectedAtom, item)).map(item => item.symbol) : [])
   const groups = components(workspace)
@@ -214,19 +217,21 @@ export default function MoleculeBuilder() {
       <aside className="panel mb-guide" aria-label="How to build instructions">
         <details className="mb-guide-details">
           <summary>How to build</summary>
-          <ol><li>Drag an element from the table into the workspace, or tap it to add it near the center.</li><li>Drag one atom onto another to bond them, or drag an open node to another atom. You can also tap a node then an atom. Repeat a node connection for a double or triple covalent bond.</li><li>Select an atom to remove it or its whole molecule. Select a bond and use Unbond to remove that connection while keeping both atoms.</li></ol>
+          <ol><li>Drag an element from the table into the workspace, or tap it to add it near the center.</li><li>Drag one atom onto another to connect them, or drag an open node to another atom. Repeat a node connection for a double or triple covalent bond. Ionic connections use charge balance instead of bond order.</li><li>Select an atom to remove it or its whole model. Select a bond and use Unbond to remove that connection while keeping both atoms.</li></ol>
           <div className="mb-legend"><span className="mb-legend-line" /> Covalent bond</div>
           <div className="mb-legend"><span className="mb-legend-line mb-legend-line--ionic" /> Ionic connection with charge markers</div>
+          <p>Ionic formulas give the simplest ratio of ions in a crystal. Where an ionic connection is available, drag another ion onto the model to extend this teaching diagram.</p>
         </details>
       </aside>
       <aside className="panel mb-selection" aria-label="Selection">
         <h2 className="h5">Selection</h2>
+        {!selectedAtom && <p>Select an atom to reveal all possible connections in the Elements table.</p>}
         {selectedAtom ? <div className={`mb-element mb-element--selected ${isMetal(selectedAtom.symbol) ? 'mb-element--metal' : ''}`} title={selectedAtom.symbol === 'Tc' ? 'Technetium has no standard atomic weight' : undefined}>
           <ElementTileContent item={element(selectedAtom.symbol)} />
         </div> : selectedBond ? <>
           <p>{selectedBond.kind === 'ionic' ? 'Ionic connection' : `${selectedBond.order === 1 ? 'Single' : selectedBond.order === 2 ? 'Double' : 'Triple'} covalent bond`}</p>
-        </> : <p>Select an atom or bond to inspect it.</p>}
-        {selectedAtom && <p className="mb-compatibility-note">{hasOpenBond ? 'Highlighted elements can bond with this atom in this builder.' : 'This atom has no open bond positions in this builder.'}</p>}
+        </> : <p>No atom or bond selected.</p>}
+        {selectedAtom && <p className="mb-compatibility-note">{selectedIsIon ? selectedIonCanExtend ? 'This ion has no covalent bond nodes. Drag another compatible atom onto it to extend the ionic diagram.' : 'This ion has no available connections in this builder.' : hasOpenBond ? 'Highlighted elements can bond with this atom in this builder.' : 'This atom has no open bond positions in this builder.'}</p>}
       </aside>
       </div>
 
@@ -272,18 +277,24 @@ export default function MoleculeBuilder() {
             const center = group.reduce((sum, atom) => sum + atom.x, 0) / group.length
             const bottom = Math.max(...group.map(atom => atom.y)) + 78
             const recognized = knownCompound(group, workspace.bonds)
-            return <g key={group[0].id} className="mb-model-label"><text x={center} y={Math.min(585, bottom)} textAnchor="middle">{recognized?.formula ?? formula(group)}{recognized ? ` · ${recognized.name}` : ''}</text></g>
+            const charge = ionicGroupCharge(group, workspace.bonds)
+            const canExtend = canExtendIonicGroup(group, workspace.bonds)
+            const ionicUnit = ionicFormulaUnit(group, workspace.bonds)
+            const label = ionicUnit ?? recognized?.formula ?? formula(group, workspace.bonds)
+            const name = recognized?.name ?? (ionicUnit && CATALOG.find(entry => entry.formula === ionicUnit && entry.bonds.every(bond => bond.kind === 'ionic'))?.name)
+            return <g key={group[0].id} className="mb-model-label"><text x={center} y={Math.min(585, bottom)} textAnchor="middle">{label}{name ? ` · ${name}` : ''}</text>{charge !== null && (charge !== 0 || canExtend) && <text className="mb-model-detail" x={center} y={Math.min(598, bottom + 21)} textAnchor="middle">{charge === 0 ? 'Formula unit complete · Drag on ions to extend' : `Net charge ${charge > 0 ? '+' : '−'}${Math.abs(charge)} · add ions to balance`}</text>}</g>
           })}
           {workspace.atoms.map(atom => {
             const info = element(atom.symbol), open = Math.max(0, info.capacity - usedCapacity(atom.id, workspace.bonds))
             const charge = ionicCharge(atom, workspace.bonds)
+            const isIon = workspace.bonds.some(bond => bond.kind === 'ionic' && (bond.a === atom.id || bond.b === atom.id))
             return <g key={atom.id} className={`mb-atom ${selected?.id === atom.id ? 'is-selected' : ''}`} onPointerDown={event => beginMove(event, atom)}>
               <circle className={`mb-atom-body ${isMetal(atom.symbol) ? 'mb-atom-body--metal' : ''}`} cx={atom.x} cy={atom.y} r="30" />
               <text className="mb-atom-symbol" x={atom.x} y={atom.y + 7} textAnchor="middle">{atom.symbol}</text>
               <text className="mb-atom-name" x={atom.x} y={atom.y + 51} textAnchor="middle">{info.name}</text>
               {info.charge && isMetal(atom.symbol) && <text className="mb-charge" x={atom.x + 22} y={atom.y - 19}>+{info.charge}</text>}
               {charge !== null && charge < 0 && <text className="mb-charge" x={atom.x + 22} y={atom.y - 19}>−{Math.abs(charge)}</text>}
-              {Array.from({ length: open }, (_, index) => { const pos = endpoint(atom, index); return <g key={index} className="mb-node"><line x1={atom.x + (pos.x - atom.x) * .79} y1={atom.y + (pos.y - atom.y) * .79} x2={pos.x} y2={pos.y} /><circle cx={pos.x} cy={pos.y} r="10" onPointerDown={event => beginBond(event, atom)} /></g> })}
+              {!isIon && Array.from({ length: open }, (_, index) => { const pos = endpoint(atom, index); return <g key={index} className="mb-node"><line x1={atom.x + (pos.x - atom.x) * .79} y1={atom.y + (pos.y - atom.y) * .79} x2={pos.x} y2={pos.y} /><circle cx={pos.x} cy={pos.y} r="10" onPointerDown={event => beginBond(event, atom)} /></g> })}
             </g>
           })}
           {gesture?.type === 'bond' && (() => { const atom = workspace.atoms.find(item => item.id === gesture.from)!; return <line className="mb-drag-line" x1={atom.x} y1={atom.y} x2={gesture.x} y2={gesture.y} /> })()}
