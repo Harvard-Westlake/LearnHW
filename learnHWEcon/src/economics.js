@@ -36,15 +36,15 @@ export function validateCurve(key, points) {
   if (points.some(([x]) => x < c.domain[0]-.05 || x > c.domain[1]+.05)) return `That segment belongs between Q = ${c.domain[0]} and Q = ${c.domain[1]}. The demand kink and MR break occur at Q = 8.`;
   const ordered = [...points].sort((a,b)=>a[0]-b[0]);
   if (key === 'atc') {
-    if (ordered.some((p,i)=>Math.abs(p[0]-c.samples[i][0])>.35 || Math.abs(p[1]-c.samples[i][1])>1.5)) return 'ATC must form a U-shaped curve. Plot its three anchors at Q = 4, 8, and 12 using the schedule.';
+    if (ordered.some((p,i)=>Math.abs(p[0]-c.samples[i][0])>.35 || Math.abs(p[1]-c.samples[i][1])>1.5)) return 'ATC should be U-shaped. Tap its left side, minimum, and right side.';
     return null;
   }
   const [[x1,y1],[x2,y2]] = ordered;
-  if (x2-x1 < (key === 'mrLower' ? .4 : 2)) return 'Those points are too close together to establish the slope. Use the two anchors in the schedule.';
+  if (x2-x1 < (key === 'mrLower' ? .4 : 2)) return 'Those points are too close. Space them farther apart.';
   const slope = (y2-y1)/(x2-x1), expected = c.formula[1];
   if (Math.sign(slope)!==Math.sign(expected)) return `That line has the wrong direction: it should slope ${expected>0?'upward':'downward'}.`;
-  if (Math.abs(slope-expected)>Math.max(.7,Math.abs(expected)*.12)) return Math.abs(slope)>Math.abs(expected) ? 'That slope is too aggressive. Try a flatter line using the schedule.' : 'That slope is too gentle. Try a steeper line using the schedule.';
-  if (points.some(([x,y])=>Math.abs(y-c.value(x))>1.5)) return 'The slope is close, but the line is in the wrong place. Check the dollar values in the schedule.';
+  if (Math.abs(slope-expected)>Math.max(.7,Math.abs(expected)*.12)) return Math.abs(slope)>Math.abs(expected) ? 'That slope is too aggressive. Try a flatter line.' : 'That slope is too gentle. Try a steeper line.';
+  if (points.some(([x,y])=>Math.abs(y-c.value(x))>1.5)) return 'The slope is close, but the line is in the wrong place. Try the guide points.';
   return null;
 }
 export const validatePoint = (expected, point) => inBounds(point) && Math.abs(expected[0]-point[0])<=.35 && Math.abs(expected[1]-point[1])<=1.5;
