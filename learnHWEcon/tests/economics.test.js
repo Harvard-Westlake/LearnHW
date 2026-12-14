@@ -1,60 +1,79 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {companies, structures, model, curveKeys, validateCurve, validatePoint, validateShade, blankCase, parseProgress} from '../src/economics.js';
-test('only Coca-Cola is available, with four product-market choices and a subtle case paragraph',()=>{
-  assert.equal(companies.length,1);assert.equal(companies[0].id,'coca-cola');
-  assert.deepEqual(structures.map(s=>s.title),['Pure competition','Monopolistic competition','Monopoly','Oligopoly']);
-  assert.equal(companies[0].structure,'oligopoly');
-  assert.doesNotMatch(companies[0].story,/oligopoly|monopoly|competition|few major|only seller/i);
-  for(const s of structures.filter(s=>s.id!=='oligopoly'))assert.ok(s.feedback);
+import {companies,structures,curveKeys,fitLine,fitATC,validateCurve,validateGraph,graphGeometry,validatePoint,validateShade,blankCase,parseProgress} from '../src/economics.js';
+const sketches=[
+ {demandUpper:[[0,100],[8,76]],demandLower:[[8,76],[12,44]],mrUpper:[[0,100],[8,52]],mrLower:[[8,12],[10,-20]],mc:[[0,20],[12,44]],atc:[[4,47],[8,36],[12,40]]},
+ {demandUpper:[[0,90],[6,72]],demandLower:[[6,72],[12,36]],mrUpper:[[0,90],[6,54]],mrLower:[[6,36],[10,-12]],mc:[[0,24],[10,54]],atc:[[2,50],[4,36],[9,48]]},
+ {demandUpper:[[0,80],[10,60]],demandLower:[[10,60],[14,36]],mrUpper:[[0,80],[10,40]],mrLower:[[10,0],[12,-24]],mc:[[0,10],[12,34]],atc:[[6,48],[10,30],[14,35]]}
+];
+const clone=x=>structuredClone(x);
+test('Coca-Cola and four diagnoses remain available',()=>{
+ assert.equal(companies.length,1);assert.equal(companies[0].structure,'oligopoly');assert.equal(structures.length,4);
+ assert.doesNotMatch(companies[0].story,/oligopoly|monopoly|competition/i);
 });
-test('kinked demand is continuous at Q*, with an MR discontinuity and MC inside it',()=>{
-  const c=model.curves,q=model.quantity;
-  assert.equal(c.demandUpper.value(q),model.price);assert.equal(c.demandLower.value(q),model.price);
-  assert.equal(c.mrUpper.value(q),model.gap[1]);assert.equal(c.mrLower.value(q),model.gap[0]);
-  assert.ok(c.mc.value(q)>model.gap[0]&&c.mc.value(q)<model.gap[1]);
-  assert.equal(c.atc.value(q),model.cost);assert.equal((model.price-model.cost)*q,model.profit);
-  assert.ok(c.atc.value(4)>c.atc.value(8)&&c.atc.value(12)>c.atc.value(8));
+test('different correct graph positions, scales and minima all pass',()=>{
+ for(const curves of sketches){
+  assert.equal(validateGraph(curves,true),null);
+  for(const key of curveKeys)assert.equal(validateCurve(key,curves[key],curves),null);
+  const g=graphGeometry(curves);assert.ok(g.output[1]>g.gap[0]&&g.output[1]<g.gap[1]);
+  assert.ok(validatePoint(g.kink,g.kink));assert.ok(validateShade([[0,g.cost],[g.quantity,g.price]],curves));
+ }
+ const rescaled=Object.fromEntries(Object.entries(sketches[0]).map(([key,points])=>[key,points.map(([x,y])=>[x*.8,y*.7+7])]));
+ assert.equal(validateGraph(rescaled,true),null);
+ assert.notEqual(graphGeometry(sketches[0]).quantity,graphGeometry(sketches[1]).quantity);
+ assert.notEqual(graphGeometry(sketches[1]).atc.minimum[0],graphGeometry(sketches[1]).quantity);
 });
-test('MR is derived from total revenue on each demand segment; MC and ATC share a total-cost function',()=>{
-  const epsilon=.00001;
-  for(const [d,m,q] of [['demandUpper','mrUpper',4],['demandLower','mrLower',10]]){
-    const total=x=>x*model.curves[d].value(x);
-    assert.ok(Math.abs((total(q+epsilon)-total(q-epsilon))/(2*epsilon)-model.curves[m].value(q))<.0001);
+test('continuous demand joins at the actual kink, with a steeper lower arm',()=>{
+ const c=clone(sketches[0]);c.demandLower=[[10,76],[14,44]];assert.match(validateGraph(c),/same kink/);
+ c.demandLower=[[8,76],[12,72]];assert.match(validateGraph(c),/steeper/);
+});
+test('MR must match its own demand intercept and twice its slope',()=>{
+ const c=clone(sketches[0]);c.mrUpper=[[0,80],[8,32]];assert.match(validateGraph(c),/intercept/);
+ c.mrUpper=[[0,100],[8,76]];assert.match(validateGraph(c),/too flat/);
+ c.mrUpper=[[0,100],[8,20]];assert.match(validateGraph(c),/too steep/);
+ for(const curves of sketches){const d=fitLine(curves.demandUpper),mr=fitLine(curves.mrUpper);assert.ok(Math.abs(-mr.intercept/mr.slope-(-d.intercept/d.slope)/2)<1e-8);}
+});
+test('MC must cross the ATC minimum and pass through the MR gap',()=>{
+ const c=clone(sketches[0]);c.atc=[[4,70],[8,60],[12,72]];assert.match(validateGraph(c),/lowest point/);
+ delete c.atc;c.mc=[[0,80],[12,104]];assert.match(validateGraph(c),/MR gap/);
+ const bad=clone(sketches[0]);bad.atc=[[4,47],[8,36],[12,90]];assert.match(validateGraph(bad),/rising ATC/);
+});
+test('local shape validation and arbitrary drawing order',()=>{
+ assert.match(validateCurve('mc',[[0,40],[8,20]]),/upward/);
+ assert.match(validateCurve('atc',[[2,20],[8,40],[14,20]]),/U-shaped/);
+ assert.match(validateCurve('mrUpper',[[4,40],[4,20]]),/too close/);
+ const c=sketches[1];let drawing={};for(const key of [...curveKeys].reverse()){assert.equal(validateCurve(key,c[key],drawing),null);drawing[key]=c[key];}
+});
+test('user geometry drives points and shading; revenue and MR-gap rectangles are rejected',()=>{
+ for(const c of sketches){const g=graphGeometry(c);
+  assert.equal(validatePoint(g.output,g.kink),false);
+  assert.ok(validateShade([[g.quantity,g.price],[0,g.cost]],c));
+  assert.equal(validateShade([[0,0],[g.quantity,g.price]],c),false);
+  assert.equal(validateShade([[0,g.gap[0]],[g.quantity,g.gap[1]]],c),false);
+ }
+ assert.equal(validateShade(null,{}),false);
+});
+test('profit, loss and normal profit follow the drawn cost curve',()=>{
+ const loss=clone(sketches[0]);loss.atc=[[7,110],[12,44],[15,48]];assert.equal(validateGraph(loss,true),null);assert.equal(graphGeometry(loss).outcome,'loss');
+ const normal=clone(sketches[0]);normal.atc=[[7,94],[12,44],[15,48]];assert.equal(validateGraph(normal,true),null);assert.equal(graphGeometry(normal).outcome,'normal');
+ assert.equal(graphGeometry(sketches[0]).outcome,'profit');
+});
+test('the rendered ATC has its minimum at the student’s middle point',()=>{
+ const atc=fitATC([[2,50],[4,36],[9,48]]);assert.equal(atc.value(4),36);assert.ok(atc.value(3)>36&&atc.value(5)>36);
+ for(const curves of sketches){const g=graphGeometry(curves),minimum=g.atc.minimum[0];for(let q=.5;q<=16;q+=.25){if(q<minimum)assert.ok(g.lines.mc.value(q)<g.atc.value(q));else if(q>minimum)assert.ok(g.lines.mc.value(q)>g.atc.value(q));}}
+});
+test('saved user graphs and earlier saved graphs retain validated progress',()=>{
+ for(const curves of sketches){
+  const g=graphGeometry(curves),s={...blankCase(),stage:4,choice:'oligopoly',curves,output:g.output,price:g.kink,shade:[[0,g.cost],[g.quantity,g.price]],solved:true};
+  for(const version of [2,3]){
+   const data={version,current:'coca-cola',cases:{'coca-cola':s}},restored=parseProgress(JSON.stringify(data));
+   assert.deepEqual(restored,{...data,version:3});
   }
-  for(const q of [4,8,12]){
-    const cost=x=>x*model.curves.atc.value(x);
-    assert.ok(Math.abs((cost(q+epsilon)-cost(q-epsilon))/(2*epsilon)-model.curves.mc.value(q))<.0001);
-  }
+ }
 });
-test('all curve anchors validate, including reverse order and three-point ATC',()=>{
-  for(const key of curveKeys){assert.equal(validateCurve(key,model.curves[key].samples),null);assert.equal(validateCurve(key,[...model.curves[key].samples].reverse()),null);}
-  assert.equal(validateCurve('mrLower',[[8,12],[8.5,4]]),null);
-  assert.match(validateCurve('atc',[[4,40],[8,40],[12,40]]),/U-shaped/);
-});
-test('wrong labels, slopes, placements, and segment domains have specific feedback',()=>{
-  assert.match(validateCurve('mrp',[]),/input such as labor/);
-  assert.match(validateCurve('supply',[]),/individual oligopoly/);
-  assert.match(validateCurve('demandUpper',[[0,100],[4,60]]),/aggressive/);
-  assert.match(validateCurve('demandUpper',[[0,100],[4,96]]),/gentle/);
-  assert.match(validateCurve('mc',[[0,36],[8,20]]),/wrong direction/);
-  assert.match(validateCurve('demandUpper',[[0,90],[8,66]]),/wrong place/);
-  assert.match(validateCurve('demandUpper',[[8,76],[12,44]]),/segment belongs/);
-  assert.match(validateCurve('mc',[[8,36],[8,36]]),/too close/);
-});
-test('output, price, and profit rectangle are distinct',()=>{
-  assert.ok(validatePoint([8,36],[8,36]));assert.equal(validatePoint([8,76],[8,36]),false);
-  assert.ok(validateShade([[0,36],[8,76]]));assert.ok(validateShade([[8,76],[0,36]]));
-  for(const bad of [[[0,0],[8,76]],[[0,12],[8,52]],[[1,36],[8,76]],null,[[0,NaN],[8,76]]]) assert.equal(validateShade(bad),false);
-});
-test('completed case, curves, and saved stage round-trip',()=>{
-  const s=blankCase();Object.assign(s,{stage:4,choice:'oligopoly',output:[8,36],price:[8,76],shade:[[0,36],[8,76]],solved:true});
-  for(const key of curveKeys)s.curves[key]=model.curves[key].samples;
-  const data={version:2,current:'coca-cola',cases:{'coca-cola':s}};
-  assert.deepEqual(parseProgress(JSON.stringify(data)),data);
-});
-test('corrupt, previous-version, and invalid saved answers cannot unlock a stage',()=>{
-  for(const raw of [null,'broken','null','{}','{"version":1}'])assert.deepEqual(parseProgress(raw),{version:2,current:null,cases:{}});
-  const next=parseProgress(JSON.stringify({version:2,current:'unknown',cases:{'coca-cola':{stage:4,choice:'monopoly',curves:{mc:[[null,20],[8,36]]},output:true,price:true,solved:true}}}));
-  assert.equal(next.current,null);assert.equal(next.cases['coca-cola'].stage,0);assert.equal(next.cases['coca-cola'].solved,false);
+test('corrupt state and inconsistent geometry cannot unlock completion',()=>{
+ for(const raw of [null,'broken','null','{}','{"version":1}'])assert.deepEqual(parseProgress(raw),{version:3,current:null,cases:{}});
+ const bad=clone(sketches[0]);bad.mc=[[0,90],[12,110]];
+ const restored=parseProgress(JSON.stringify({version:3,current:'coca-cola',cases:{'coca-cola':{...blankCase(),stage:4,choice:'oligopoly',curves:bad,solved:true}}}));
+ assert.equal(restored.cases['coca-cola'].stage,1);assert.equal(restored.cases['coca-cola'].solved,false);
 });

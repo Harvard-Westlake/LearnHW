@@ -272,3 +272,11 @@ footer{margin:0 16px;gap:16px;font-size:9px}
   .is-diagnosing .answer strong { font-size: 16px; }
   .is-diagnosing .answer .radio-dot { display: block; }
 }
+
+/* Qualitative sketches use symbolic axes and the student's own curve geometry. */
+.curve-label { font-size: 13px; font-weight: 700; paint-order: stroke; stroke: white; stroke-width: 3px; }
+.model-caption { color: #777; font-size: 12px; border-top: 1px solid var(--border); padding-top: 16px; margin-top: 16px; }
+.symbolic-label { fill: #444; font-size: 12px; }
+.graph-readout { max-width: 46%; text-align: right; }
+
+.legend .shade-loss { height: 10px; background: #da001655; }

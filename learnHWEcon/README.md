@@ -1,19 +1,28 @@
 # Market Detective
 
-A market-structures widget following the original, unchanged `PLAN.md`. The first and only available case is Coca-Cola in the cola soft-drink market.
+An Economics market-structures widget following the unchanged `PLAN.md`. Coca-Cola in the cola soft-drink market is the first and only company case.
 
-Run `npm run dev`, then open http://localhost:5173. Node.js 22 or newer is required. The widget uses native browser JavaScript and SVG, with no runtime dependencies or build step.
+Run `npm run dev`, then open http://localhost:5173. Node.js 22 or newer is required; the browser application has no runtime dependencies or build step.
 
-Read the short case paragraph and choose pure competition, monopolistic competition, monopoly, or oligopoly. The paragraph hints through rival reactions, brand preferences, and entry barriers without giving the answer. After a correct diagnosis, draw demand and marginal-revenue segments, MC, and a U-shaped ATC; mark output and price; and shade economic profit. Choose a colored D, MR, MC, or ATC tool and tap directly on the graph. Segment buttons select either part of D or MR. Short instructions and point indicators replace coordinate entry; undo, live previews, optional guide points, and a zoomed lower-MR view support drawing on phones. Keyboard users can focus the graph, move with arrow keys, and place a point with Enter. Reference values remain collapsed. Every incorrect diagnosis, curve label, slope, placement, output/price point, and shaded area receives specific feedback.
+The full-width diagnosis screen offers pure competition, monopolistic competition, monopoly, and oligopoly. Correctly diagnosing Coca-Cola opens a qualitative drawing canvas. Choose a colored D, MR, MC, or ATC tool and tap points. There are no axis numbers, coordinate forms, target dots, coordinate tables, or numerical results. Axes and equilibrium markers use symbolic labels. The optional field guide holds background explanations.
 
-This case uses the **kinked-demand model of oligopoly**, assuming rivals match price cuts but not price increases. Demand kinks at Q = 8, P = 76; MR jumps from 52 to 12, and MC = 36 passes through the gap. The gap is shown dotted to distinguish it from an actual MR segment. ATC = 20 + Q + 64/Q is derived from the same total-cost function as MC = 20 + 2Q. Economic profit is (76 − 36) × 8 = 320. These are invented teaching values, not company financial data. Kinked demand is one possible oligopoly model and does not explain the initial price. Background: [OpenStax, Oligopoly](https://openstax.org/books/principles-economics-3e/pages/10-2-oligopoly).
+Validation evaluates the student's drawing, not a reference graph:
 
-Progress, current stage, solved cases, and previously validated graphs persist in this browser’s local storage under a new key, separate from the earlier labor-demand prototype. Restarting requires confirmation. Invalid saved data recovers safely. Company content is data-driven so more cases can be added after this one is reviewed; each future case will need its own graph model.
+- Demand slopes downward; its two segments meet at a kink, with the lower segment steeper.
+- Each MR segment shares its corresponding extended demand segment's price intercept and is approximately twice as steep. Thus the straight-line MR quantity intercept is halfway to demand's intercept where applicable. MR is below demand and has a downward gap at the kink.
+- MC slopes upward, passes through the MR gap at the kink's quantity, and crosses U-shaped ATC at its minimum. MC lies below falling ATC and above rising ATC.
+- Output and price are marked relative to the student's own curves. Shading spans the student's own price and ATC at output, and runs from the vertical axis to Q*. Profit, loss, and normal profit are supported.
 
-The design follows LearnHW’s Source Sans typography, #DA0016 red, #EDA300 gold, #f2f0ec background, white panels, and square buttons. Google Fonts has a system-font fallback.
+Lines are fitted to the points the student actually draws. ATC uses a smooth U shape through the student's three points, with a horizontal tangent at their chosen minimum. Its rising arm flattens to avoid introducing a spurious second crossing with MC. Drawing positions use internal canvas units; tolerances allow approximate sketches without prescribing any target values. Different scales, kink positions, and ATC minima are accepted. Snapping uses existing student points or their intersections, never a hidden answer template. Undo and curve redraw remain available. Redrawing demand clears dependent MR segments to avoid stale relationships.
 
-Validation:
+This is the kinked-demand model of oligopoly, assuming rivals match price cuts but not price increases. It is a qualitative model, not a claim about Coca-Cola's actual pricing. Background: [OpenStax: Oligopoly](https://openstax.org/books/principles-economics-3e/pages/10-2-oligopoly), [OpenStax: Costs in the Short Run](https://openstax.org/books/principles-economics-2e/pages/7-3-costs-in-the-short-run).
 
-- `npm test`: economic relationships, curve and area validation, persistence, recovery, and static-server checks. The HTTP test requires localhost access.
-- `npm run check`: JavaScript syntax checks.
-- `npm install` then `npm run test:browser`, with the local server running: installed Google Chrome and Playwright exercise the full Coca-Cola flow, incorrect answers, mouse and touch drawing, tool selection, undo, previews, zoom, keyboard input, reloads, resets, field guide, corrupted storage, and mobile layout. Screenshots are written to the system temporary directory.
+Validated curves, current stage, and solved cases persist in browser storage. Earlier saved graphs migrate to the qualitative model where their relationships remain valid. Restarting requires confirmation. Corrupt data recovers safely. `PLAN.md` is not edited or included in implementation commits.
+
+The styling uses LearnHW's Source Sans font, red and gold accents, warm gray background, and square buttons. Keyboard users can focus the canvas, move with arrows, and place points with Enter; Escape clears pending points.
+
+Checks:
+
+- `npm run check`: JavaScript syntax.
+- `npm test`: relative curve geometry, multiple valid layouts, incorrect relationships, user-derived shading, profit/loss/normal profit, saved-state migration, and server checks. The server test requires localhost access.
+- `npm install` and, with the server running, `npm run test:browser`: installed Chrome exercises different student sketches, desktop clicks and phone taps, feedback, persistence, migration, reset, and absence of numeric graph labels or references. Screenshots go to the system temporary directory.

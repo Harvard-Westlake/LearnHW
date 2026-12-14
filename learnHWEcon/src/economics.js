@@ -1,4 +1,4 @@
-// Values illustrate a kinked-demand firm; they are not Coca-Cola financial data.
+// Canvas positions are internal drawing units, never target answers or company data.
 export const companies = [{
   id: 'coca-cola', name: 'Coca-Cola', mark: 'C', sector: 'COLA SOFT DRINKS', structure: 'oligopoly',
   story: 'At a supermarket, Coca-Cola’s red labels share the cola aisle with a familiar blue rival. Shoppers have favorites, but a promotion on the next shelf can change what goes into their carts. A new soda maker can mix a drink more easily than it can win the same shelf space, advertising reach, and bottling network. Before changing a price or launching a campaign, Coca-Cola’s team pays close attention to how its closest rivals might respond.'
@@ -15,64 +15,115 @@ export const lineNames = {
   mc: 'MC: marginal cost', atc: 'ATC: average total cost', mrp: 'MRP: marginal revenue product', supply: 'S: market supply'
 };
 export const colors = { demandUpper: '#2572a5', demandLower: '#2572a5', mrUpper: '#da0016', mrLower: '#da0016', mc: '#5d711b', atc: '#9a5b18' };
-export const model = {
-  quantity: 8, price: 76, cost: 36, profit: 320, gap: [12, 52],
-  curves: {
-    demandUpper: { domain: [0, 8], formula: [100, -3], samples: [[0,100], [8,76]], value: q => 100 - 3*q },
-    demandLower: { domain: [8, 16], formula: [140, -8], samples: [[8,76], [12,44]], value: q => 140 - 8*q },
-    mrUpper: { domain: [0, 8], formula: [100, -6], samples: [[0,100], [8,52]], value: q => 100 - 6*q },
-    mrLower: { domain: [8, 16], formula: [140, -16], samples: [[8,12], [8.5,4]], value: q => 140 - 16*q },
-    mc: { domain: [0, 16], formula: [20, 2], samples: [[0,20], [8,36]], value: q => 20 + 2*q },
-    // Derived from TC = 64 + 20Q + Q², consistent with MC and ATC's minimum.
-    atc: { domain: [1, 16], samples: [[4,40], [8,36], [12, 20+12+64/12]], value: q => 20 + q + 64/q }
+export const curveKeys=['demandUpper','demandLower','mrUpper','mrLower','mc','atc'];
+export const pointCounts=Object.fromEntries(curveKeys.map(k=>[k,k==='atc'?3:2]));
+const XT=.55, YT=5;
+export const inBounds=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&p[0]>=0&&p[0]<=16&&p[1]>=-30&&p[1]<=110;
+const ordered=points=>[...points].sort((a,b)=>a[0]-b[0]);
+export function fitLine(points){
+  const [left,right]=ordered(points),slope=(right[1]-left[1])/(right[0]-left[0]);
+  return {left,right,slope,intercept:left[1]-slope*left[0],value:q=>left[1]+slope*(q-left[0])};
+}
+export function fitATC(points){
+  const [left,minimum,right]=ordered(points);
+  return {left,minimum,right,value:q=>{
+    const side=q<minimum[0]?left:right;
+    const t=(q-minimum[0])/(side[0]-minimum[0]);
+    // The rising arm flattens instead of overtaking MC again when extended.
+    const shape=q<minimum[0]?t*t:2*t*t/(1+t*t);
+    return minimum[1]+(side[1]-minimum[1])*shape;
+  }};
+}
+function localError(key,points){
+  if(!curveKeys.includes(key))return 'Choose D, MR, MC, or ATC for this firm’s graph.';
+  if(!Array.isArray(points)||points.length!==pointCounts[key]||!points.every(inBounds))return 'Place the points inside the drawing area.';
+  const pts=ordered(points);
+  if(pts.some((p,i)=>i&&p[0]-pts[i-1][0]<.15))return 'Those points are too close together. Space them farther apart.';
+  if(key==='atc'){
+    if(pts[1][1]<=0||pts[0][1]-pts[1][1]<2||pts[2][1]-pts[1][1]<2)return 'ATC should be U-shaped: left side, minimum, then right side.';
+  }else{
+    const {slope}=fitLine(pts);
+    if(key==='mc'&&slope<=0)return 'MC should slope upward.';
+    if(key!=='mc'&&slope>=0)return 'Demand and MR should slope downward.';
+    if(key==='demandUpper'&&(pts[1][0]<1||pts[1][0]>15||pts[1][1]<=0))return 'Leave room on both sides of the demand kink.';
   }
-};
-export const curveKeys = Object.keys(model.curves);
-export const inBounds = p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite) && p[0]>=0 && p[0]<=16 && p[1]>=0 && p[1]<=110;
-export function validateCurve(key, points) {
-  const c = model.curves[key];
-  if (!c) return key === 'mrp' ? 'MRP describes the extra revenue from another unit of an input such as labor. This is a product-market graph: choose MR for revenue from additional output.' : 'A market supply curve is not part of this individual oligopoly firm’s graph. Choose a demand, revenue, or cost curve.';
-  if (!Array.isArray(points) || points.length !== c.samples.length || !points.every(inBounds)) return 'Choose valid points inside the graph.';
-  if (points.some(([x]) => x < c.domain[0]-.05 || x > c.domain[1]+.05)) return `That segment belongs between Q = ${c.domain[0]} and Q = ${c.domain[1]}. The demand kink and MR break occur at Q = 8.`;
-  const ordered = [...points].sort((a,b)=>a[0]-b[0]);
-  if (key === 'atc') {
-    if (ordered.some((p,i)=>Math.abs(p[0]-c.samples[i][0])>.35 || Math.abs(p[1]-c.samples[i][1])>1.5)) return 'ATC should be U-shaped. Tap its left side, minimum, and right side.';
-    return null;
-  }
-  const [[x1,y1],[x2,y2]] = ordered;
-  if (x2-x1 < (key === 'mrLower' ? .4 : 2)) return 'Those points are too close. Space them farther apart.';
-  const slope = (y2-y1)/(x2-x1), expected = c.formula[1];
-  if (Math.sign(slope)!==Math.sign(expected)) return `That line has the wrong direction: it should slope ${expected>0?'upward':'downward'}.`;
-  if (Math.abs(slope-expected)>Math.max(.7,Math.abs(expected)*.12)) return Math.abs(slope)>Math.abs(expected) ? 'That slope is too aggressive. Try a flatter line.' : 'That slope is too gentle. Try a steeper line.';
-  if (points.some(([x,y])=>Math.abs(y-c.value(x))>1.5)) return 'The slope is close, but the line is in the wrong place. Try the guide points.';
   return null;
 }
-export const validatePoint = (expected, point) => inBounds(point) && Math.abs(expected[0]-point[0])<=.35 && Math.abs(expected[1]-point[1])<=1.5;
-export function validateShade(points) {
-  if (!Array.isArray(points) || points.length!==2 || !points.every(inBounds)) return false;
-  const xs=points.map(p=>p[0]).sort((a,b)=>a-b),ys=points.map(p=>p[1]).sort((a,b)=>a-b);
-  return Math.abs(xs[0])<=.35 && Math.abs(xs[1]-model.quantity)<=.35 && Math.abs(ys[0]-model.cost)<=1.5 && Math.abs(ys[1]-model.price)<=1.5;
+export function validateGraph(curves,complete=false){
+  for(const key of curveKeys){
+    if(!curves[key]){if(complete)return 'Finish all four curve types first.';continue;}
+    const error=localError(key,curves[key]);if(error)return error;
+  }
+  const du=curves.demandUpper&&fitLine(curves.demandUpper),dl=curves.demandLower&&fitLine(curves.demandLower);
+  if(du&&dl){
+    if(Math.abs(du.right[0]-dl.left[0])>XT||Math.abs(du.right[1]-dl.left[1])>YT)return 'Join the two demand segments at the same kink.';
+    if(Math.abs(dl.slope)<Math.abs(du.slope)*1.2)return 'Demand should be steeper to the right of the kink.';
+  }
+  for(const [dKey,mKey] of [['demandUpper','mrUpper'],['demandLower','mrLower']]){
+    if(!curves[dKey]||!curves[mKey])continue;
+    const d=fitLine(curves[dKey]),mr=fitLine(curves[mKey]);
+    if(Math.abs(mr.intercept-d.intercept)>YT*1.5)return 'MR should share the corresponding demand segment’s price-axis intercept when extended.';
+    const ratio=Math.abs(mr.slope/d.slope);
+    if(ratio<1.55)return 'MR is too flat relative to demand. Make it about twice as steep.';
+    if(ratio>2.45)return 'MR is too steep relative to demand. Aim for about twice demand’s slope.';
+    const kink=du?.right[0]??dl?.left[0];
+    if(kink!==undefined){
+      if(mKey==='mrUpper'&&mr.right[0]>kink+XT)return 'Keep upper MR to the left of the demand kink.';
+      if(mKey==='mrLower'&&mr.left[0]<kink-XT)return 'Keep lower MR to the right of the demand kink.';
+      if(mr.value(kink)>=d.value(kink)-2)return 'MR belongs below demand at the kink.';
+    }
+  }
+  const mc=curves.mc&&fitLine(curves.mc);
+  if(mc&&curves.atc){
+    const atc=fitATC(curves.atc),[q,cost]=atc.minimum;
+    if(Math.abs(mc.value(q)-cost)>YT)return 'MC should cross ATC at ATC’s lowest point.';
+    if(mc.value(atc.left[0])>atc.left[1]+YT||mc.value(atc.right[0])<atc.right[1]-YT)return 'MC should be below falling ATC and above rising ATC.';
+  }
+  if(du&&mc&&curves.mrUpper&&curves.mrLower){
+    const q=du.right[0],upper=fitLine(curves.mrUpper).value(q),lower=fitLine(curves.mrLower).value(q),cost=mc.value(q);
+    if(upper-lower<3)return 'Leave a downward gap between the two MR segments at the kink.';
+    if(cost<=lower+1||cost>=upper-1)return 'MC should pass through the MR gap at the kink’s quantity.';
+  }
+  return null;
 }
-export function blankCase() { return { stage:0, choice:null, curves:{}, output:null, price:null, shade:null, solved:false }; }
-export function parseProgress(raw) {
-  const empty=()=>({version:2,current:null,cases:{}});
-  try {
-    const data=JSON.parse(raw);
-    if(data?.version!==2)return empty();
-    const result=empty();
-    if(companies.some(c=>c.id===data.current))result.current=data.current;
+export function validateCurve(key,points,curves={}){
+  return localError(key,points)||validateGraph({...curves,[key]:points});
+}
+export function graphGeometry(curves){
+  const lines=Object.fromEntries(curveKeys.filter(k=>k!=='atc'&&curves[k]).map(k=>[k,fitLine(curves[k])]));
+  const atc=curves.atc?fitATC(curves.atc):null;
+  const kink=lines.demandUpper?.right??lines.demandLower?.left;
+  const quantity=kink?.[0],price=kink?.[1];
+  const cost=atc&&quantity!==undefined?atc.value(quantity):undefined;
+  return {lines,atc,kink,quantity,price,cost,output:quantity!==undefined&&lines.mc?[quantity,lines.mc.value(quantity)]:null,
+    gap:quantity!==undefined&&lines.mrUpper&&lines.mrLower?[lines.mrLower.value(quantity),lines.mrUpper.value(quantity)]:null,
+    outcome:cost===undefined?'profit':Math.abs(price-cost)<YT?'normal':price>cost?'profit':'loss'};
+}
+export const validatePoint=(expected,point)=>inBounds(point)&&Array.isArray(expected)&&Math.abs(expected[0]-point[0])<=XT&&Math.abs(expected[1]-point[1])<=YT;
+export function validateShade(points,curves){
+  if(!Array.isArray(points)||points.length!==2||!points.every(inBounds))return false;
+  const g=graphGeometry(curves);
+  if(g.cost===undefined||g.quantity===undefined)return false;
+  const xs=points.map(p=>p[0]).sort((a,b)=>a-b),ys=points.map(p=>p[1]).sort((a,b)=>a-b);
+  return Math.abs(xs[0])<=XT&&Math.abs(xs[1]-g.quantity)<=XT&&Math.abs(ys[0]-Math.min(g.cost,g.price))<=YT&&Math.abs(ys[1]-Math.max(g.cost,g.price))<=YT;
+}
+export function blankCase(){return {stage:0,choice:null,curves:{},output:null,price:null,shade:null,solved:false};}
+export function parseProgress(raw){
+  const empty=()=>({version:3,current:null,cases:{}});
+  try{
+    const data=JSON.parse(raw);if(![2,3].includes(data?.version))return empty();
+    const result=empty();if(companies.some(c=>c.id===data.current))result.current=data.current;
     for(const company of companies){
-      const old=data.cases?.[company.id];
-      if(!old || !Number.isInteger(old.stage) || old.stage<0 || old.stage>4)continue;
-      const next=blankCase();
-      if(old.choice===company.structure) next.choice=old.choice;
-      for(const key of curveKeys) if(old.curves?.[key] && !validateCurve(key,old.curves[key])) next.curves[key]=old.curves[key];
-      if(validatePoint([model.quantity,model.curves.mc.value(model.quantity)],old.output)) next.output=old.output;
-      if(validatePoint([model.quantity,model.price],old.price)) next.price=old.price;
-      if(validateShade(old.shade)) next.shade=old.shade;
-      const max=!next.choice?0:!curveKeys.every(k=>next.curves[k])?1:!next.output||!next.price?2:!next.shade?3:4;
-      next.stage=Math.min(old.stage,max);next.solved=next.stage===4;
-      result.cases[company.id]=next;
+      const old=data.cases?.[company.id];if(!old||!Number.isInteger(old.stage)||old.stage<0||old.stage>4)continue;
+      const next=blankCase();if(old.choice===company.structure)next.choice=old.choice;
+      for(const key of curveKeys)if(old.curves?.[key]&&!validateCurve(key,old.curves[key],next.curves))next.curves[key]=old.curves[key];
+      const g=graphGeometry(next.curves);
+      if(validatePoint(g.output,old.output))next.output=old.output;
+      if(validatePoint(g.kink,old.price))next.price=old.price;
+      if(old.shade===true&&g.outcome==='normal')next.shade=true;
+      else if(validateShade(old.shade,next.curves))next.shade=old.shade;
+      const max=!next.choice?0:curveKeys.some(k=>!next.curves[k])?1:!next.output||!next.price?2:!next.shade?3:4;
+      next.stage=Math.min(old.stage,max);next.solved=next.stage===4;result.cases[company.id]=next;
     }
     return result;
   }catch{return empty();}
