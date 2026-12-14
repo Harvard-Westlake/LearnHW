@@ -1,0 +1,166 @@
+/* Static equivalents of the /admin tokens and widget primitives in src/index.css.
+   Kept local so these HTML previews also open without React or a dev server. */
+@import url('https://fonts.googleapis.com/css2?family=Source+Sans+Pro:wght@400;600;900&display=swap');
+
+:root {
+  --hw-brand-black: #000000;
+  --hw-brand-red: #DA0016;
+  --hw-brand-gold: #EDA300;
+  --hw-secondary-blue: #539ADC;
+  --hw-border: rgb(77 77 77 / 20%);
+  --hw-font-sans: 'Source Sans Pro', 'Source Sans 3', Arial, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: #f2f0ec; color: var(--hw-brand-black); font: 400 16px/1.5 var(--hw-font-sans); }
+a { color: var(--hw-brand-red); text-underline-offset: 4px; }
+a:focus-visible, summary:focus-visible { outline: 3px solid var(--hw-brand-red); outline-offset: 3px; }
+.preview-bar { background: white; border-bottom: 1px solid var(--hw-border); }
+.preview-inner { max-width: 1480px; margin: auto; padding: 12px 28px; display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.preview-inner strong { font-weight: 600; }
+nav { display: flex; flex-wrap: wrap; gap: 8px; }
+nav a { padding: 10px 14px; min-height: 44px; text-decoration: none; border-bottom: 2px solid transparent; }
+nav a[aria-current] { border-color: var(--hw-brand-red); background: #f8f6f2; color: black; font-weight: 600; }
+main { max-width: 1480px; margin: auto; padding: 32px 28px; }
+.eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; margin: 0 0 8px; }
+.red { color: var(--hw-brand-red); }
+h1 { font-size: clamp(30px, 3.5vw, 46px); font-weight: 900; line-height: 1.1; margin: 0 0 12px; }
+h2 { font-size: 20px; font-weight: 600; line-height: 1.25; margin: 0; }
+h3 { font-size: 17px; font-weight: 600; margin: 0 0 10px; }
+p { margin: 0 0 12px; }
+.intro { max-width: 780px; font-size: 18px; }
+.notice { font-size: 14px; border-left: 3px solid var(--hw-brand-red); padding-left: 12px; margin: 20px 0 24px; }
+.workspace { display: grid; grid-template-columns: 260px minmax(0, 1fr) 260px; gap: 16px; align-items: start; }
+.panel { min-width: 0; background: white; padding: 20px; border-top: 1px solid var(--hw-border); }
+.panel-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+.small, small { font-size: 14px; color: #4d4d4d; }
+.center-stack, .results { display: grid; gap: 16px; min-width: 0; }
+fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.field { display: grid; gap: 6px; margin-bottom: 20px; }
+label, legend { font-weight: 600; }
+legend { padding: 0; margin-bottom: 16px; font-size: 20px; }
+input, select, button { font: inherit; border-radius: 0; }
+input[type=number], select { min-height: 44px; width: 100%; padding: 8px 10px; background: white; border: 1px solid var(--hw-border); }
+input:disabled, select:disabled { color: black; opacity: 1; -webkit-text-fill-color: black; }
+input[type=range] { width: 100%; accent-color: var(--hw-brand-red); margin: 8px 0; }
+.value-unit { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px; font-variant-numeric: tabular-nums; }
+.mode { display: flex; margin-bottom: 16px; border-bottom: 1px solid var(--hw-border); }
+.mode span { padding: 10px; font-size: 14px; }
+.mode .selected { border-bottom: 2px solid var(--hw-brand-red); font-weight: 600; }
+details { border-top: 1px solid var(--hw-border); }
+summary { cursor: pointer; min-height: 44px; padding: 12px 0; font-weight: 600; }
+.check { display: flex; gap: 10px; align-items: center; min-height: 44px; font-weight: 400; }
+.check input { accent-color: var(--hw-brand-red); width: 18px; height: 18px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+button { padding: 10px 14px; min-height: 44px; border: 1px solid var(--hw-brand-red); background: white; color: var(--hw-brand-red); font-weight: 600; }
+button.primary { background: var(--hw-brand-red); color: white; }
+button:disabled { cursor: default; opacity: 1; }
+.scene { width: 100%; height: 320px; display: block; }
+.scene text, .graph text { fill: black; font: 16px var(--hw-font-sans); }
+.scene .field-arrow { stroke: var(--hw-secondary-blue); stroke-width: 3; }
+.scene .gaussian { stroke: var(--hw-brand-gold); stroke-width: 2; fill: rgb(237 163 0 / 5%); }
+.legend { display: flex; gap: 8px 20px; flex-wrap: wrap; padding: 12px 0 0; border-top: 1px solid var(--hw-border); font-size: 13px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.line { display: inline-block; width: 22px; border-top: 3px solid var(--hw-secondary-blue); }
+.line.gold { border-color: var(--hw-brand-gold); border-top-style: dashed; }
+.line.black { border-color: black; }
+.scene-caption { text-align: center; font-size: 13px; color: #4d4d4d; margin: 6px 0 12px; }
+.graph { display: block; width: 100%; height: auto; }
+.graph-tools { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; }
+.metric { padding: 16px 0; border-bottom: 1px solid var(--hw-border); font-variant-numeric: tabular-nums; }
+.metric:first-of-type { padding-top: 0; }
+.metric:last-child { border-bottom: 0; padding-bottom: 0; }
+.metric-label { font-size: 14px; margin-bottom: 4px; }
+.metric-value { font-size: 30px; line-height: 1.2; font-weight: 600; }
+.metric-value small { color: black; font-weight: 400; font-size: 16px; }
+.direction { margin-top: 8px; font-size: 14px; }
+.tag { display: inline-block; background: #f2f0ec; padding: 4px 8px; font-size: 13px; }
+.equation { overflow-x: auto; padding: 16px 0; font-size: 19px; text-align: center; }
+.teaching { margin-top: 16px; }
+.teaching-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; }
+.teaching-grid details p { max-width: 68ch; }
+footer { margin-top: 20px; font-size: 13px; color: #4d4d4d; }
+/* Each option keeps the plan's desktop columns and mobile reading order. */
+body.immersive {
+  background-image: url('assets/lion-olive.webp');
+  background-position: right center;
+  background-size: min(70vw, 1100px) auto;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+}
+.immersive h1 { display: flex; align-items: center; gap: 12px; }
+.immersive .page-title-mark { flex: 0 0 auto; width: 40px; height: 40px; object-fit: contain; }
+/* A separate equation row lets the three exploration panels share a top edge
+   without guessed offsets when fonts, viewport width, or math height change. */
+.immersive .workspace {
+  grid-template-columns: 240px minmax(0, 1fr) 240px;
+  grid-template-areas: ". law ." "controls main results";
+  gap: 16px;
+}
+.immersive .law-panel { grid-area: law; }
+.immersive .controls { grid-area: controls; }
+.immersive .center-stack { grid-area: main; }
+.immersive .results { grid-area: results; }
+.immersive .controls, .immersive .law-panel, .immersive .results-panel,
+.immersive .graph-panel, .immersive .teaching-card {
+  border: 1px solid var(--hw-brand-black);
+  box-shadow: 0 2px 5px rgb(0 0 0 / 12%);
+}
+.immersive .law-panel { width: min(100%, 480px); justify-self: center; text-align: center; }
+.immersive .law-panel .equation { font-size: 24px; padding: 8px 0 0; }
+.immersive .law-panel p:last-child { margin-bottom: 0; }
+.immersive .scene-panel {
+  border: 2px solid var(--hw-brand-red);
+  box-shadow: 0 2px 5px rgb(0 0 0 / 12%);
+}
+.immersive main { padding-top: 20px; padding-bottom: 20px; }
+.immersive .preview-inner { padding-block: 4px; }
+.immersive .compact-header { margin-bottom: 20px; }
+.immersive h1 { font-size: clamp(28px, 2.7vw, 38px); margin-bottom: 6px; }
+.immersive .intro { font-size: 16px; margin-bottom: 0; max-width: 70ch; }
+.immersive .eyebrow { margin-bottom: 4px; }
+.immersive .results { gap: 0; }
+.immersive .scene { height: 340px; }
+.immersive .graph { height: 260px; }
+.immersive .center-stack { gap: 16px; }
+.immersive .panel { padding: 20px; }
+.immersive .law-panel { padding: 12px 20px; }
+.immersive .panel-head { margin-bottom: 8px; }
+.immersive .field { gap: 6px; margin-bottom: 20px; }
+.immersive input[type=range] { margin-block: 2px; }
+.immersive .mode { margin-bottom: 10px; }
+.immersive .mode span { padding: 6px 10px; }
+.immersive .scene-caption { margin-block: 2px 6px; }
+.immersive .legend { padding-top: 6px; gap: 4px 12px; }
+.immersive .actions { margin-top: 8px; }
+.immersive .metric { padding-block: 12px; }
+.immersive .teaching { margin-top: 24px; }
+.immersive .teaching-grid { grid-template-columns: minmax(0, 1fr); align-items: start; gap: 16px; }
+/* The reference layouts cap prose at 68ch; these full-width teaching cards
+   should let expanded explanations use all of the available content width. */
+.immersive .teaching-grid details p { max-width: none; }
+.immersive .teaching-card h4 { font-size: 17px; font-weight: 600; margin: 20px 0 8px; }
+.immersive .teaching-card .equation { font-size: 19px; }
+.immersive footer { margin-top: 8px; }
+.workbook .panel-head h2::before { content: attr(data-step); display: inline-grid; place-items: center; width: 26px; height: 26px; margin-right: 8px; background: #f2f0ec; color: var(--hw-brand-red); font-size: 14px; }
+.workbook .workspace { grid-template-columns: 280px minmax(0, 1fr) 280px; gap: 12px; }
+.workbook .scene { height: 270px; }
+.workbook .prompt { border-left: 3px solid var(--hw-brand-red); padding-left: 14px; }
+@media (max-width: 1100px) and (min-width: 761px) {
+  .workspace, .immersive .workspace, .workbook .workspace { grid-template-columns: 240px minmax(0, 1fr); }
+  .results { grid-column: 1 / -1; grid-template-columns: 1fr 1fr; }
+  .immersive .workspace { grid-template-areas: ". law" "controls main" "results results"; }
+  .immersive .results { grid-area: results; grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  main { padding: 24px 12px; }
+  .preview-inner { padding: 12px; align-items: start; flex-direction: column; }
+  nav a { padding: 10px; }
+  .workspace, .immersive .workspace, .workbook .workspace { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .immersive .workspace { grid-template-areas: "controls" "law" "main" "results"; }
+  .panel, .immersive .panel { padding: 16px; }
+  .teaching-grid { grid-template-columns: 1fr; gap: 12px; }
+  .scene, .immersive .scene { height: auto; }
+  .immersive .results { border-right: 0; border-left: 0; }
+  .immersive .compact-header { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .immersive .teaching-grid { grid-template-columns: minmax(0, 1fr); }
+}

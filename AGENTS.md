@@ -1,6 +1,9 @@
 # Instructions for AI Agents
 
 These instructions apply to Claude, Codex, and all other AI agents working in this repository. Read them before making changes. They apply throughout the repository; also follow any more specific instructions in nested `AGENTS.md` files.
+Read [app/context.md](app/context.md) first for the current task, selected design, user decisions, and handoff notes. It links to [Plan.MD](Plan.MD) for the full project plan.
+
+Update [app/context.md](app/context.md) on every user prompt with the current request, decisions, progress, verification results, and unresolved issues. Preserve relevant prior context and keep its link to the project plan accurate.
 
 ## Branches and commits
 

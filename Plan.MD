@@ -8,6 +8,12 @@ Connect controls, a translucent 3D scene, an adjustable Gaussian surface, a fiel
 
 Students should learn to explain how symmetry determines field direction, calculate enclosed charge, apply Gauss’s law, and interpret field behavior inside and outside each distribution.
 
+## Saved design reference
+
+Use the selected [scene-first HTML mockup](app/public/mockups/gauss/02-scene-first.html) as the visual reference for future implementation. Its [README](app/public/mockups/gauss/README.md) includes viewing instructions and limitations. The [shared mockup stylesheet](app/public/mockups/gauss/mockups.css) and [lion-olive asset](app/public/mockups/gauss/assets/lion-olive.webp) are saved alongside it. The balanced and guided previews remain comparison references, not the selected design.
+
+The mockup is a static design artifact: charge, size, and observation controls are shown but disabled, and the scene and graph are SVG illustrations. The live React widget remains at Phase 1; adjustable charge and later-phase behavior still need implementation.
+
 ## Confirmed design and behavior
 
 ### Style and typography
@@ -30,16 +36,22 @@ Follow the existing Style Guide at `/admin`, reusing shared components and desig
 
 Use white surfaces, square corners, restrained separators, and existing spacing conventions. Give gold markers black outlines where needed; use black text alongside gold and blue graphical elements.
 
+Place the existing favicon beside the page title and use it as the browser-tab icon. Use `app/src/assets/lion-olive.webp` as the background of the entire page, fixed and right-centered, with width `min(70vw, 1100px)` and preserved aspect ratio. The static mockup uses an unchanged local copy of that image for direct-file and static-host viewing. Keep white panel surfaces readable over the background.
+
 ### Layout and learning flow
 
-- Keep controls left, scene and graph center, and results right on wide screens. On phones, stack controls, scene, graph, results, and teaching content; collapse secondary view settings.
+- Keep controls left, scene and graph center, and results right on wide screens. Center a compact Gauss’s law panel above the sphere visualization so it is seen early. On phones, stack controls, the law panel, scene, graph, results, and teaching content; collapse secondary view settings. Scrolling is allowed; do not compress content to meet a one-screen constraint.
+- Follow the selected scene-first mockup: a red outline and small drop shadow around the main visualization; black outlines and small drop shadows around setup, Gauss’s law, results, graph, and teaching/derivation panels. Retain white surfaces and square corners.
+- Align setup and results with the visualization’s top edge. Put the compact law box in a separate grid row centered above the visualization, without making the side panels project upward beside it. Start the displayed equation with electric flux: Φ_E = ∯_S E · dA = Q_enc/ε₀. Include the one-sentence summary: “The net electric flux through a closed surface equals the enclosed charge divided by the permittivity of free space, ε₀.”
+- Stack the full-width “Make the connection” cards vertically: detailed derivation first, distance-doubling prompt second. Let expanded explanation text use the cards’ full content width; do not retain the earlier 68ch paragraph cap. Derivations and answers start collapsed.
 - Make exploration immediately available. Include optional conceptual prompts with revealable answers and expandable derivations; no grading or saved student responses.
 - Use translucent materials, clear boundaries, sampled field arrows, and a fixed cutaway toggle.
 
 ### Parameters and interaction
 
-- Support density and alternative charge modes: total charge for spheres, charge per length for the cylinder, and charge per area for the slab. Resizing preserves the active input and recalculates its counterpart. Switching modes preserves the physical setup.
-- Remember parameters, input mode, and observation distance separately for each model while mounted. Share display toggles across models. Reloading or remounting restores defaults.
+- For the solid sphere, provide a signed total-charge Q slider and numeric input in nC instead of a volume-density control or mode toggle. Charge remains uniformly distributed throughout the sphere. Resizing preserves Q and changes the derived internal volume density Q/(4πR³/3).
+- Retain density and alternative charge modes for the other models: total charge for the thin spherical shell, charge per length for the cylinder, and charge per area for the slab. Resizing preserves the active input and recalculates its counterpart. Switching modes preserves the physical setup.
+- Remember parameters, input mode where applicable, and observation distance separately for each model while mounted. Share display toggles across models. Reloading or remounting restores defaults.
 - Adjust observation distance through a slider, numeric input, or graph selection. Scene dragging rotates the camera.
 - Use nonnegative distance throughout, measured from the center, cylinder axis, or slab midplane.
 - Fix and label the cylinder Gaussian length at 1 m and slab pillbox face area at 1 m².
@@ -60,7 +72,8 @@ Preserve the implemented navigation, `/physics` and `/physics/electric-field` ro
 
 - Define typed models for distributions, parameters, charge-input modes, and calculation results.
 - Implement pure functions for density/charge conversion, field magnitude and direction, enclosed charge, flux, and boundary classification.
-- Model the shell using surface density; use volume density for solid distributions.
+- Model the shell using surface density. The solid sphere takes total charge Q as its input; derive its uniform volume density internally if needed. Other solid distributions use volume density in density mode.
+- For the solid sphere, calculate enclosed charge as Q(r/R)³ for 0 ≤ r < R and Q for r ≥ R. Derive signed radial field as Qr/(4πε₀R³) inside and Q/(4πε₀r²) outside; the magnitude is the absolute value, and E(0) = 0 by symmetry.
 - Calculate both shell field limits, while rejecting exact-boundary observation states in the interactive widget.
 - Handle zero density, charge reversal, centers, and continuous material boundaries explicitly.
 
@@ -68,11 +81,11 @@ Preserve the implemented navigation, `/physics` and `/physics/electric-field` ro
 
 ## Phase 3 — Parameter controls and exploration state
 
-- Enable model selection, charge mode, charge input, size, and observation controls.
+- Enable model selection, charge input, size, and observation controls. Use total charge Q for the solid sphere; offer charge-mode selection only for the other models where applicable.
 - Use size limits of 0.1–5 m and observation-distance limits of 0–15 m.
 - Provide a convenient signed charge slider range of −10 to +10 in the displayed nC-based units. Numeric charge inputs accept larger finite values; expand the slider extent to include such values.
 - Accept decimal inputs. Retain the last valid exploration state during incomplete or invalid edits, with a nearby validation message. Reject values that produce nonfinite calculations.
-- Preserve density during density-mode resizing and preserve alternative charge during charge-mode resizing.
+- Keep solid-sphere total charge Q fixed when resizing. For other models, preserve density during density-mode resizing and preserve alternative charge during charge-mode resizing.
 - Retain per-model settings and implement Reset all.
 
 **Acceptance:** Mode switching preserves the physical setup, model switching restores its settings, and invalid edits never corrupt displayed calculations.
@@ -120,10 +133,13 @@ Preserve the implemented navigation, `/physics` and `/physics/electric-field` ro
 
 ## Phase 8 — Derivations and conceptual prompts
 
-- Add expandable derivations ordered as symmetry → enclosed charge → flux integral → field.
+- Add detailed expandable derivations ordered as symmetry → Gaussian-surface choice → enclosed charge → flux integral → field → physical interpretation and numerical check.
+- For the solid sphere, use total signed charge Q and enclosed charge Q_enc(r), rather than volume density, as the derivation’s starting quantities. Explain the uniform-charge volume fraction (r/R)³ inside, all charge enclosed outside, the constant signed radial field on a concentric Gaussian sphere, and why the flux integral reduces to E_r 4πr². Show the algebra leading to the interior and exterior expressions.
+- Distinguish signed radial field E_r from field magnitude |E_r|. Explain positive/negative/zero charge, the zero-field center without dividing by zero area, continuity at r = R, fixed-Q resizing, and a worked example with SI substitutions and units.
 - Include interior/exterior expressions, direction explanations, and contributing versus noncontributing Gaussian faces.
-- Explain fixed-density and fixed-charge resizing, shell discontinuity, and infinite-model assumptions.
+- Explain fixed-Q resizing for the solid sphere, fixed-density and fixed-charge resizing where those modes apply to the other models, shell discontinuity, and infinite-model assumptions.
 - Provide prompts with revealable answers covering centers, boundaries, resizing, charge reversal, and Gaussian-dimension cancellation.
+- Expand the exterior distance-doubling prompt mathematically: show E(2r) = E(r)/4, A(2r) = 4A(r), and Φ_E(2r) = Φ_E(r) = Q/ε₀ using signed radial field for flux. Work through the +1 nC example at 1.5 m and 3 m, explain the exterior assumption, and contrast doubling when both distances are inside.
 - Explain that rendered cylinder and slab ends introduce no physical end effects.
 
 **Acceptance:** Teaching content matches the selected distribution and active charge mode.
@@ -151,7 +167,7 @@ Preserve the implemented navigation, `/physics` and `/physics/electric-field` ro
 ## Phase 11 — Integrated verification
 
 - Test analytic values, conversions, charge reversal, zero charge, centers, continuous boundaries, shell limits, and flux consistency.
-- Test both resizing modes, per-model state restoration, invalid inputs, shell-boundary rejection, and both reset actions.
+- Test fixed-Q solid-sphere resizing and both resizing modes for the other models, per-model state restoration, invalid inputs, shell-boundary rejection, and both reset actions.
 - Verify graph synchronization, axis locking, clipping indicators, and Fit graph.
 - Check geometry changes, cutaways, camera interactions, fallback behavior, resizing, navigation, and rendering cleanup.
 
@@ -169,7 +185,7 @@ Preserve the implemented navigation, `/physics` and `/physics/electric-field` ro
 
 ## Defaults and implementation constraints
 
-- Start with the solid sphere in density mode: radius 1 m, density +1 nC/m³, observation distance 1.5 m.
+- Start with the solid sphere in total-charge mode: radius 1 m, total charge Q = +1 nC, observation distance 1.5 m. No volume-density slider or input-mode toggle is shown for the solid sphere. Its initial exterior field magnitude is about 3.994 N/C, enclosed charge +1 nC, and electric flux +112.9 N·m²/C.
 - Initialize other models in density mode with size 1 m and observation distance 1.5 m; use +1 nC/m³ for solid distributions and +1 nC/m² for the shell.
 - Display graph and results immediately; keep derivations and prompt answers collapsed.
 - Reset view restores only the camera. Reset all restores every model’s initial parameters, sphere selection, display toggles, automatic graph axes, and camera.
@@ -182,4 +198,5 @@ Preserve the implemented navigation, `/physics` and `/physics/electric-field` ro
 
 - Phase 1 is complete: Physics navigation and routes, responsive page structure, scoped Style Guide styling, font weights, and direct-route hosting configuration.
 - Phases 2–12 remain planned. Phase 1 uses explicitly labeled placeholders and disabled controls rather than simulated results.
-- This revision authorizes documentation changes only; it does not authorize implementing Phases 2–12.
+- The selected static HTML design study is [02 · Scene-first workspace](app/public/mockups/gauss/02-scene-first.html); its layout, branding, and detailed Q-based derivation have been refined for review. These mockups and this plan update do not implement or complete Phases 2–12.
+- Current user direction: allow scrolling, center a compact law box above the visualization, outline the graph and teaching panels in black, and use total sphere charge Q as the student-facing input. The existing live Phase 1 widget remains unchanged.
