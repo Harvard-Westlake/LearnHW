@@ -251,3 +251,24 @@ footer{margin:0 16px;gap:16px;font-size:9px}
 @media (max-width: 760px) {
   .workspace.is-drawing .graph-panel { order: -1; }
 }
+
+/* The diagnosis is a full-width screen; drawing starts after the correct choice. */
+.workspace.is-diagnosing { grid-template-columns: minmax(0, 1fr); }
+.is-diagnosing .case-panel { padding: 36px; }
+.is-diagnosing .case-panel > h3 { font-size: 28px; }
+.is-diagnosing .case-panel > h3 br { display: none; }
+.is-diagnosing .story { max-width: 88ch; font-size: 18px; }
+.is-diagnosing .answers { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.is-diagnosing .answer { min-height: 100px; padding: 22px; gap: 16px; }
+.is-diagnosing .answer strong { font-size: 17px; }
+.is-diagnosing .answer small { font-size: 12px; }
+.is-diagnosing .answer-number { font-size: 14px; }
+@media (max-width: 760px) {
+  .is-diagnosing .case-panel { padding: 24px 20px; }
+  .is-diagnosing .case-panel > h3 { font-size: 24px; }
+  .is-diagnosing .story { font-size: 16px; }
+  .is-diagnosing .answers { grid-template-columns: 1fr; gap: 10px; }
+  .is-diagnosing .answer { min-height: 82px; padding: 18px; }
+  .is-diagnosing .answer strong { font-size: 16px; }
+  .is-diagnosing .answer .radio-dot { display: block; }
+}
