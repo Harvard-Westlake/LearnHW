@@ -13,6 +13,8 @@ The farm cases explicitly describe stylized individual member farms, not the coo
 
 Run `npm run dev`, then open http://localhost:5173. Node.js 22 or newer is required; the browser application has no runtime dependencies or build step.
 
+New visitors start with four introductory cards, shown one at a time. Each uses a concrete example, three short facts, and a small interactive demonstration. The café example explains why some customers stay after a price increase while others switch. Students can go straight to practice; the separate introduction preference remembers that choice. The header's “Four models” button reopens the cards without changing saved progress or pending drawing points. Guided practice is not part of this change.
+
 The full-width diagnosis screen offers pure competition, monopolistic competition, monopoly, and oligopoly. Correctly diagnosing a company opens a qualitative drawing canvas. Choose a colored D, MR, MC, or ATC tool and tap points. There are no axis numbers, coordinate forms, target dots, coordinate tables, or numerical results. Axes and equilibrium markers use symbolic labels. The optional field guide holds background explanations.
 
 Validation evaluates the student's drawing, not a reference graph:
@@ -47,3 +49,5 @@ Case background sources:
 - [Land O’Lakes: member dairy producers](https://www.landolakesinc.com/who-we-are/) and [CHS: farmer ownership](https://www.chsinc.com/about-us/owners-and-investors/). Affiliation is factual; the price-taking farm scenarios are explicitly stylized teaching examples.
 
 The browser check completes all eight cases on desktop and phone layouts and checks each company’s diagnosis feedback, drawing tools, geometry, shading, saved stage, and reset isolation. It also verifies removal of the two requested slogans.
+
+Introductory-card checks cover model navigation, demo reset, skip/review, phone layout, and returning to a partially drawn curve without losing its pending point.

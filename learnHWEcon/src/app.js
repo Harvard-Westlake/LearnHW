@@ -1,9 +1,13 @@
+import { introductoryModels, introductionMarkup } from './intro.js';
 import { companies, structures, colors, curveKeysFor, diagnosisFeedback, pointCounts, inBounds, validateCurve, graphGeometry, validatePoint, validateShade, blankCase, parseProgress } from './economics.js';
 const storageKey='learnhw-market-structures-v2';
 let progress, storageFailed=false;
 try { progress=parseProgress(localStorage.getItem(storageKey)); } catch { progress=parseProgress(null);storageFailed=true; }
 let tool=curveKeysFor(companies.find(c=>c.id===progress.current)?.structure)[0],pending=[],feedback=null;
 let cursor=[8,60];
+const introductionStorageKey='learnhw-market-intro-seen-v1';
+let showIntroduction=!progress.current,introIndex=0,introDemoActive=false;
+try{if(localStorage.getItem(introductionStorageKey)==='true')showIntroduction=false;}catch{}
 const drawingTools=()=>[
   {id:'demand',label:'D',name:'Demand',keys:kind()==='oligopoly'?['demandUpper','demandLower']:['demand']},
   {id:'mr',label:'MR',name:'Marginal revenue',keys:kind()==='oligopoly'?['mrUpper','mrLower']:['mr']},
@@ -86,6 +90,7 @@ function feedbackMarkup(){
 function render(){
   const solved=companies.filter(c=>progress.cases[c.id]?.solved).length,c=company(),s=c?state():null;
   document.querySelector('#overall').innerHTML=`<div class="overall-label"><span>YOUR PROGRESS</span><strong>${solved} / ${companies.length} ${companies.length===1?'case':'cases'} solved</strong></div><div class="progress-track"><div style="width:${solved/companies.length*100}%"></div></div><small>${storageFailed?'Storage unavailable; progress lasts this session.':'Progress saved automatically on this browser'}</small>`;
+  if(showIntroduction){app.innerHTML=introductionMarkup(introIndex,introDemoActive);bindIntroduction();return;}
   app.innerHTML=`<section class="company-section"><div class="section-label"><span class="section-number">01</span><h2>Choose a company</h2><span class="muted small">Eight companies. Four market structures.</span></div><div class="company-grid">${companies.map(x=>`<button class="company-card ${c?.id===x.id?'selected':''}" data-company="${x.id}" aria-pressed="${c?.id===x.id}"><span class="company-mark ${x.id}">${x.mark}</span><span class="company-copy"><strong>${x.name}</strong><small>${x.sector}</small></span><span class="company-state">${progress.cases[x.id]?.solved?'✓':c?.id===x.id?'●':'↗'}</span></button>`).join('')}</div></section>${!c?`<section class="welcome"><h2>What’s the story behind the market?</h2><p>Choose a company to open its case. Connect what you know with clues in the paragraph, decide on the market structure, and build its graph.</p><div class="welcome-steps"><span>01 Read the clues</span><span>02 Diagnose</span><span>03 Draw & label</span><span>04 Find & shade</span></div></section>`:`<div class="exercise-top"><div class="section-label"><span class="section-number">02</span><h2>The ${c.name} case</h2></div><button class="text-button" data-action="reset">Restart this case ↻</button></div><div class="steps" aria-label="Exercise progress">${['Diagnose','Draw curves','Find output & price','Shade area'].map((n,i)=>`<div class="step ${s.stage===i?'active':''} ${s.stage>i?'done':''}" ${s.stage===i?'aria-current="step"':''}><span>${s.stage>i?'✓':i+1}</span>${n}</div>`).join('')}</div><div class="workspace ${s.stage===0?'is-diagnosing':s.stage<4?'is-drawing':''}"><section class="case-panel"><p class="eyebrow">THE CASE FILE <span class="fictional">${c.sector}</span></p><h3>A familiar brand. <br>Look a little closer.</h3><p class="story">${c.story}</p><p class="fiction-note">${c.focus}</p><div class="divider"></div>${s.stage===0?`<h3 class="question">What’s your diagnosis?</h3><p class="muted small">Think about rivals, product differences, and how easy it is to enter this market.</p><div class="answers">${structures.map((x,i)=>`<button class="answer" data-choice="${x.id}"><span class="answer-number">${i+1}</span><span><strong>${x.title}</strong><small>${x.sub}</small></span><span class="radio-dot"></span></button>`).join('')}</div>${feedbackMarkup()}`:`<div class="diagnosis"><span class="status-label">✓ DIAGNOSIS CONFIRMED</span><h3>${structures.find(x=>x.id===c.structure).title}</h3><p class="diagnosis-explanation">${c.explanation}</p></div>${modelNote()}`}</section>${s.stage>0?`<section class="graph-panel"><div class="graph-heading"><div><p class="eyebrow">THE FIRM’S PRODUCT MARKET</p><h3>${['Make a diagnosis. Then make your mark.','Build the matching curves','Find output. Then read price.','Shade profit or loss','Your completed graph'][s.stage]}</h3></div><span class="graph-stage">${s.stage===4?'COMPLETE':`STEP ${s.stage+1} OF 4`}</span></div>${s.stage&&s.stage<4?`${drawingToolbar(s)}${controls(s)}${feedbackMarkup()}<div class="graph-canvas">${graph(s)}<span class="graph-readout" aria-hidden="true">Relationships matter, not exact positions</span></div>`:s.stage===4?`${graph(s)}<div class="legend">${[[kind()==='oligopoly'?'demandUpper':'demand','D: demand'],[kind()==='oligopoly'?'mrUpper':'mr','MR: marginal revenue'],['mc','MC: marginal cost'],['atc','ATC: average total cost']].filter(([k])=>s.curves[k]||k==='demandUpper'&&s.curves.demandLower||k==='mrUpper'&&s.curves.mrLower).map(([k,n])=>`<span><i style="background:${colors[k]}"></i>${n}</span>`).join('')}${s.shade&&s.shade!==true?`<span><i class="${geometry(s.curves).outcome==='loss'?'shade-loss':'shade-gold'}"></i>Economic ${geometry(s.curves).outcome}</span>`:''}</div>`:''}${s.stage===0||s.stage===4?controls(s):''}${s.stage===4?feedbackMarkup():''}</section>`:''}</div>`}`;
   bind();
 }
@@ -197,3 +202,25 @@ function bind(){
 document.querySelector('#guide-open').onclick=()=>document.querySelector('#guide').showModal();
 document.querySelector('#guide-close').onclick=()=>document.querySelector('#guide').close();
 render();
+
+function bindIntroduction(){
+  const focusCard=()=>{
+    app.querySelector('#intro-card-title')?.focus({preventScroll:true});
+    if(window.matchMedia('(max-width: 640px)').matches)app.querySelector('#intro-card')?.scrollIntoView({block:'start'});
+  };
+  app.querySelectorAll('[data-intro-index]').forEach(button=>button.onclick=()=>{introIndex=Number(button.dataset.introIndex);introDemoActive=false;render();focusCard();});
+  app.querySelectorAll('[data-intro-action]').forEach(button=>button.onclick=()=>{
+    const action=button.dataset.introAction;
+    if(action==='practice'){
+      showIntroduction=false;
+      try{localStorage.setItem(introductionStorageKey,'true');}catch{}
+      render();app.scrollIntoView({block:'start'});return;
+    }
+    if(action==='next')introIndex=Math.min(introductoryModels.length-1,introIndex+1);
+    if(action==='previous')introIndex=Math.max(0,introIndex-1);
+    introDemoActive=action==='demo'?!introDemoActive:false;
+    render();
+    if(action==='demo')app.querySelector('[data-intro-action="demo"]')?.focus({preventScroll:true});else focusCard();
+  });
+}
+document.querySelector('#models-open').onclick=()=>{showIntroduction=true;introDemoActive=false;render();app.scrollIntoView({block:'start'});app.querySelector('#models-title')?.focus({preventScroll:true});};

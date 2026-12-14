@@ -25,6 +25,27 @@ try{
    if(['demandUpper','demandLower','mrUpper','mrLower'].includes(key))await page.locator(`[data-segment="${key}"]`).click();
   };
   await page.goto('http://127.0.0.1:5173');
+  assert.ok(await page.getByText('Meet the four market structures',{exact:true}).isVisible());
+  assert.equal(await page.locator('.intro-card').count(),1);
+  assert.equal(await page.locator('.model-tab').count(),4);
+  assert.equal(await page.locator('[data-company]').count(),0);
+  assert.equal(await page.evaluate(()=>localStorage.getItem('learnhw-market-structures-v2')),null);
+  for(let i=0;i<4;i++){
+   await page.locator(`[data-intro-index="${i}"]`).click();
+   assert.equal(await page.locator('.intro-facts > div').count(),3);
+   await page.locator('[data-intro-action="demo"]').click();
+   assert.equal(await page.locator('[data-intro-action="demo"]').getAttribute('aria-pressed'),'true');
+   const message=await page.locator('.intro-explanation').innerText();assert.ok(message.length>60);
+   if(i===1){assert.match(message,/regulars stay/);assert.match(message,/others switch/);}
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+   await page.screenshot({path:`/tmp/intro-model-${i}-${mobile?'mobile':'desktop'}.png`,fullPage:true});
+   await page.locator('[data-intro-action="demo"]').click();
+   assert.equal(await page.locator('[data-intro-action="demo"]').getAttribute('aria-pressed'),'false');
+  }
+  await page.locator('[data-intro-action="previous"]').click();assert.match(await page.locator('#intro-card-title').innerText(),/Oligopoly/);
+  await page.locator('[data-intro-action="next"]').click();assert.match(await page.locator('#intro-card-title').innerText(),/Monopoly/);
+  await page.getByRole('button',{name:'Choose a company',exact:false}).click();
+  await page.reload();assert.equal(await page.locator('.model-introduction').count(),0);
   assert.equal(await page.locator('[data-company]').count(),8);
   assert.doesNotMatch(await page.locator('body').innerText(),/A LITTLE DETECTIVE WORK|Read between the lines\. Find the market power\. Build the graph\./);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
@@ -44,6 +65,10 @@ try{
    if(index===0){
     await choose('mc');await tap(0,24);assert.equal(await page.locator('.point-progress .placed').count(),1);
     if(!mobile){await page.locator('#graph').hover();assert.ok((await page.locator('#drawing-preview').getAttribute('d')).length>0);}
+    await page.getByRole('button',{name:'Four models',exact:true}).click();
+    assert.ok(await page.locator('.model-introduction').isVisible());
+    await page.getByRole('button',{name:'Go to practice',exact:false}).click();
+    assert.equal(await page.locator('.point-progress .placed').count(),1);
     await page.getByRole('button',{name:'Undo point',exact:true}).click();assert.equal(await page.locator('.point-progress .placed').count(),0);
    }
    for(const key of keys){
@@ -88,6 +113,6 @@ try{
   assert.equal(Object.values((await saved()).cases).filter(c=>c.solved).length,7);
   await page.evaluate(()=>localStorage.setItem('learnhw-market-structures-v2','broken'));await page.reload();assert.ok(await page.getByText('What’s the story behind the market?').isVisible());
   assert.deepEqual(errors,[]);await context.close();
-  console.log(`PASS: all eight cases on ${mobile?'phone':'desktop'}; diagnosis, correct graph model, wrong answers, persistence, unnumbered axes, removed slogans, and isolated reset.`);
+  console.log(`PASS: all eight cases on ${mobile?'phone':'desktop'}; introductory cards, demos, skip/review, preserved drawing, diagnosis, correct graph model, wrong answers, persistence, unnumbered axes, removed slogans, and isolated reset.`);
  }
 }finally{await browser.close();}
