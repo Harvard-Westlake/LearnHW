@@ -280,3 +280,7 @@ footer{margin:0 16px;gap:16px;font-size:9px}
 .graph-readout { max-width: 46%; text-align: right; }
 
 .legend .shade-loss { height: 10px; background: #da001655; }
+
+.company-grid { grid-template-columns: repeat(2, minmax(230px, 340px)); }
+.company-mark.usps { background: #164877; font-family: Arial, sans-serif; font-size: 16px; letter-spacing: -.8px; }
+@media (max-width: 760px) { .company-grid { grid-template-columns: 1fr; } }

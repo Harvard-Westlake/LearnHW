@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {companies,structures,curveKeys,fitLine,fitATC,validateCurve,validateGraph,graphGeometry,validatePoint,validateShade,blankCase,parseProgress} from '../src/economics.js';
+import {companies,structures,curveKeys,curveKeysFor,diagnosisFeedback,fitLine,fitATC,validateCurve,validateGraph,graphGeometry,validatePoint,validateShade,blankCase,parseProgress} from '../src/economics.js';
 const sketches=[
  {demandUpper:[[0,100],[8,76]],demandLower:[[8,76],[12,44]],mrUpper:[[0,100],[8,52]],mrLower:[[8,12],[10,-20]],mc:[[0,20],[12,44]],atc:[[4,47],[8,36],[12,40]]},
  {demandUpper:[[0,90],[6,72]],demandLower:[[6,72],[12,36]],mrUpper:[[0,90],[6,54]],mrLower:[[6,36],[10,-12]],mc:[[0,24],[10,54]],atc:[[2,50],[4,36],[9,48]]},
  {demandUpper:[[0,80],[10,60]],demandLower:[[10,60],[14,36]],mrUpper:[[0,80],[10,40]],mrLower:[[10,0],[12,-24]],mc:[[0,10],[12,34]],atc:[[6,48],[10,30],[14,35]]}
 ];
 const clone=x=>structuredClone(x);
-test('Coca-Cola and four diagnoses remain available',()=>{
- assert.equal(companies.length,1);assert.equal(companies[0].structure,'oligopoly');assert.equal(structures.length,4);
+test('Coca-Cola, USPS and four diagnoses are available',()=>{
+ assert.equal(companies.length,2);assert.equal(companies[1].id,'usps');assert.equal(companies[1].structure,'monopoly');assert.equal(companies[0].structure,'oligopoly');assert.equal(structures.length,4);
  assert.doesNotMatch(companies[0].story,/oligopoly|monopoly|competition/i);
 });
 test('different correct graph positions, scales and minima all pass',()=>{
@@ -76,4 +76,37 @@ test('corrupt state and inconsistent geometry cannot unlock completion',()=>{
  const bad=clone(sketches[0]);bad.mc=[[0,90],[12,110]];
  const restored=parseProgress(JSON.stringify({version:3,current:'coca-cola',cases:{'coca-cola':{...blankCase(),stage:4,choice:'oligopoly',curves:bad,solved:true}}}));
  assert.equal(restored.cases['coca-cola'].stage,1);assert.equal(restored.cases['coca-cola'].solved,false);
+});
+
+const monopolies=[
+ {demand:[[0,100],[12,28]],mr:[[0,100],[10,-20]],mc:[[0,16],[12,40]],atc:[[1,50],[4,24],[10,32]]},
+ {demand:[[0,90],[12,42]],mr:[[0,90],[10,10]],mc:[[0,18],[12,42]],atc:[[2,45],[5,28],[12,36]]}
+];
+test('monopoly uses continuous demand and MR, with output at MR = MC',()=>{
+ assert.deepEqual(curveKeysFor('monopoly'),['demand','mr','mc','atc']);
+ for(const c of monopolies){
+  assert.equal(validateGraph(c,true,'monopoly'),null);
+  const g=graphGeometry(c,'monopoly');
+  assert.equal(g.gap,null);assert.equal(g.kink,null);
+  assert.ok(Math.abs(g.lines.mr.value(g.quantity)-g.lines.mc.value(g.quantity))<1e-8);
+  assert.equal(g.price,g.lines.demand.value(g.quantity));
+  assert.ok(g.price>g.output[1]);
+  assert.ok(validateShade([[0,g.cost],g.pricePoint],c,'monopoly'));
+ }
+ assert.notEqual(graphGeometry(monopolies[0],'monopoly').quantity,graphGeometry(monopolies[1],'monopoly').quantity);
+});
+test('monopoly feedback checks MR slope, MC/ATC and an interior MR/MC intersection',()=>{
+ const c=clone(monopolies[0]);c.mr=c.demand;assert.match(validateGraph(c,true,'monopoly'),/too flat/);
+ const d=clone(monopolies[0]);d.atc=[[1,75],[4,50],[10,62]];assert.match(validateGraph(d,true,'monopoly'),/lowest point/);
+ const outside=clone(monopolies[0]);outside.mc=[[0,105],[12,109]];delete outside.atc;assert.match(validateGraph(outside,false,'monopoly'),/intersects MR inside/);
+ assert.match(validateGraph(sketches[0],true,'monopoly'),/this market structure/);
+});
+test('USPS clues and feedback stay scoped to ordinary letters',()=>{
+ const usps=companies.find(c=>c.id==='usps');assert.match(usps.focus,/stamped-letter/);assert.doesNotMatch(usps.story,/monopoly/i);
+ for(const choice of ['pure-competition','monopolistic-competition','oligopoly']){const feedback=diagnosisFeedback(usps,choice);assert.match(feedback,/correct market structure/);assert.doesNotMatch(feedback,/cola/i);}
+});
+test('each company keeps its own graph and stage across saves',()=>{
+ const coke=sketches[0],postal=monopolies[0],cases={};
+ for(const [id,c,kind] of [['coca-cola',coke,'oligopoly'],['usps',postal,'monopoly']]){const g=graphGeometry(c,kind);cases[id]={...blankCase(),stage:4,choice:kind,curves:c,output:g.output,price:g.pricePoint,shade:[[0,g.cost],g.pricePoint],solved:true};}
+ const saved={version:3,current:'usps',cases};assert.deepEqual(parseProgress(JSON.stringify(saved)),saved);
 });

@@ -1,6 +1,6 @@
 import {chromium} from '@playwright/test';
 import assert from 'node:assert/strict';
-import {curveKeys,graphGeometry,validateGraph} from '../src/economics.js';
+import {curveKeys,curveKeysFor,graphGeometry,validateGraph} from '../src/economics.js';
 const browser=await chromium.launch({channel:'chrome',headless:true});
 const groups={demandUpper:'demand',demandLower:'demand',mrUpper:'mr',mrLower:'mr',mc:'mc',atc:'atc'};
 const sketches=[
@@ -73,5 +73,53 @@ try{
   await page.evaluate(()=>localStorage.setItem('learnhw-market-structures-v2','broken'));await page.reload();assert.ok(await page.getByText('What’s the story behind the market?').isVisible());
   assert.deepEqual(errors,[]);await context.close();
  }
- console.log('PASS: three differently positioned qualitative sketches, mouse and phone drawing, no axis numbers or coordinate references, relation feedback, user-derived points and shading, migration, normal profit, persistence, and reset.');
+ for(const mobile of [false,true]){
+  const context=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1440,height:1050},hasTouch:mobile,isMobile:mobile});
+  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+  const tap=async(x,y)=>{
+   await page.locator('#graph').scrollIntoViewIfNeeded();
+   const screen=await page.locator('#graph').evaluate((svg,[x,y])=>{const p=svg.createSVGPoint();p.x=62+x*33;p.y=330-y*2.6;const t=p.matrixTransform(svg.getScreenCTM());return{x:t.x,y:t.y};},[x,y]);
+   if(mobile)await page.touchscreen.tap(screen.x,screen.y);else await page.mouse.click(screen.x,screen.y);
+  };
+  await page.goto('http://127.0.0.1:5173');assert.equal(await page.locator('[data-company]').count(),2);
+  // Leave an oligopoly graph in progress before opening the new case.
+  await page.locator('[data-company="coca-cola"]').click();await page.locator('[data-choice="oligopoly"]').click();
+  await tap(0,90);await tap(6,72);
+  await page.locator('[data-company="usps"]').click();
+  assert.equal(await page.locator('#graph').count(),0);assert.match(await page.locator('.story').innerText(),/USPS/);
+  for(const choice of ['pure-competition','monopolistic-competition','oligopoly']){
+   await page.locator(`[data-choice="${choice}"]`).click();assert.match(await page.locator('#feedback').innerText(),/correct market structure/);assert.doesNotMatch(await page.locator('#feedback').innerText(),/cola/i);
+  }
+  await page.locator('[data-choice="monopoly"]').click();
+  assert.match(await page.locator('.diagnosis h3').innerText(),/Monopoly/);
+  assert.equal(await page.locator('[data-segment]').count(),0);assert.equal(await page.locator('[data-tool]').count(),4);
+  assert.match(await page.locator('.model-caption').innerText(),/actual regulated USPS pricing/);
+  const curves={demand:[[0,100],[12,28]],mr:[[0,100],[10,-20]],mc:[[0,16],[12,40]],atc:[[1,50],[4,24],[10,32]]};
+  for(const key of curveKeysFor('monopoly')){
+   await page.locator(`[data-tool="${key}"]`).click();
+   if(key==='mr'){
+    for(const p of curves.demand)await tap(...p);assert.match(await page.locator('#feedback').innerText(),/too flat/);
+   }
+   for(const p of curves[key])await tap(...p);
+   await page.reload();
+  }
+  assert.ok(await page.getByText('Find output. Then read price.').isVisible());
+  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('learnhw-market-structures-v2')).cases.usps);
+  const g=graphGeometry(saved.curves,'monopoly');assert.equal(g.gap,null);assert.equal(validateGraph(saved.curves,true,'monopoly'),null);
+  await tap(...g.pricePoint);assert.match(await page.locator('#feedback').innerText(),/MR intersects MC/);
+  await tap(...g.output);await tap(...g.pricePoint);await tap(0,g.cost);await tap(...g.pricePoint);
+  assert.ok(await page.getByText('You connected the clues.').isVisible());
+  assert.doesNotMatch(await page.locator('.result').innerText(),/kink|MR gap/);
+  for(const text of await page.locator('#graph text').allTextContents())assert.doesNotMatch(text,/\d/);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+  await page.screenshot({path:`/tmp/usps-monopoly-${mobile?'mobile':'desktop'}.png`,fullPage:true});
+  await page.locator('[data-company="coca-cola"]').click();assert.ok(await page.locator('[data-curve="demandUpper"]').isVisible());assert.ok(await page.locator('[data-segment]').count()>0);
+  await page.locator('[data-company="usps"]').click();await page.reload();assert.ok(await page.getByText('You connected the clues.').isVisible());
+  assert.match(await page.locator('#overall').innerText(),/1 \/ 2/);
+  await page.locator('[data-action="reset"]').click();assert.match(await page.locator('#reset-dialog h2').innerText(),/USPS/);
+  await page.getByRole('button',{name:'Restart case',exact:true}).click();assert.equal(await page.locator('#graph').count(),0);
+  await page.locator('[data-company="coca-cola"]').click();assert.ok(await page.locator('[data-curve="demandUpper"]').isVisible());
+  assert.deepEqual(errors,[]);await context.close();
+ }
+ console.log('PASS: Coca-Cola regression, qualitative monopoly drawing on desktop and phone, diagnosis feedback, MR/MC output, per-company saved graphs, switching, resets, and unnumbered axes.');
 }finally{await browser.close();}
