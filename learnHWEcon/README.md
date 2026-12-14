@@ -1,6 +1,15 @@
 # Market Detective
 
-An Economics market-structures widget following the unchanged `PLAN.md`. The company picker includes Coca-Cola (cola soft drinks) and USPS (ordinary stamped-letter delivery in the United States).
+An Economics market-structures widget following the unchanged `PLAN.md`. The picker includes eight cases, two for each structure:
+
+| Structure | Cases |
+| --- | --- |
+| Pure competition | Land O’Lakes member dairy farm; CHS member wheat farm |
+| Monopolistic competition | Starbucks neighborhood café; McDonald’s local quick-service restaurant |
+| Monopoly | USPS ordinary stamped letters; SoCal Edison local electricity delivery |
+| Oligopoly | Coca-Cola cola soft drinks; Boeing large passenger jets |
+
+The farm cases explicitly describe stylized individual member farms, not the cooperatives’ branded products or trading businesses. They use price taking as a classroom benchmark.
 
 Run `npm run dev`, then open http://localhost:5173. Node.js 22 or newer is required; the browser application has no runtime dependencies or build step.
 
@@ -8,9 +17,9 @@ The full-width diagnosis screen offers pure competition, monopolistic competitio
 
 Validation evaluates the student's drawing, not a reference graph:
 
-- Coca-Cola uses kinked demand and an MR gap; USPS uses continuous downward-sloping demand and MR.
-- Each MR segment shares its corresponding extended demand segment's price intercept and is approximately twice as steep. Thus the straight-line MR quantity intercept is halfway to demand's intercept where applicable. MR is below demand; in the oligopoly case it has a downward gap at the kink.
-- MC slopes upward and crosses U-shaped ATC at its minimum. In the oligopoly exercise it passes through the MR gap; in the monopoly exercise output is selected where MR = MC.
+- Pure competition uses horizontal, coincident D = MR. Monopolistic competition and monopoly use continuous downward-sloping D and MR. Oligopoly uses kinked demand and an MR gap.
+- With downward-sloping linear demand, each MR segment shares its corresponding extended demand segment's price intercept and is approximately twice as steep. Thus the straight-line MR quantity intercept is halfway to demand's intercept where applicable. MR is below demand; in the oligopoly case it has a downward gap at the kink.
+- MC slopes upward and crosses U-shaped ATC at its minimum. In the oligopoly exercise it passes through the MR gap; in the other three structures output is selected where MR = MC. The monopolistic-competition cases use a short-run model, so long-run tangency is not required.
 - Output and price are marked relative to the student's own curves. Shading spans the student's own price and ATC at output, and runs from the vertical axis to Q*. Profit, loss, and normal profit are supported.
 
 Lines are fitted to the points the student actually draws. ATC uses a smooth U shape through the student's three points, with a horizontal tangent at their chosen minimum. Its rising arm flattens to avoid introducing a spurious second crossing with MC. Drawing positions use internal canvas units; tolerances allow approximate sketches without prescribing any target values. Different scales, kink positions, and ATC minima are accepted. Snapping uses existing student points or their intersections, never a hidden answer template. Undo and curve redraw remain available. Redrawing demand clears dependent MR segments to avoid stale relationships.
@@ -28,3 +37,13 @@ Checks:
 - `npm run check`: JavaScript syntax.
 - `npm test`: relative curve geometry, multiple valid layouts, incorrect relationships, user-derived shading, profit/loss/normal profit, saved-state migration, and server checks. The server test requires localhost access.
 - `npm install` and, with the server running, `npm run test:browser`: installed Chrome exercises different student sketches, desktop clicks and phone taps, feedback, persistence, migration, reset, and absence of numeric graph labels or references. Screenshots go to the system temporary directory.
+
+
+Case background sources:
+
+- [OpenStax: monopolistic competition and restaurants](https://openstax.org/books/principles-economics-2e/pages/10-1-monopolistic-competition).
+- [OpenStax: Boeing–Airbus oligopoly](https://openstax.org/books/principles-economics-2e/pages/10-2-oligopoly).
+- [SCE: electricity delivery and community-choice providers](https://www.sce.com/customer-service-center/help-center/rate-plans-pricing/community-choice-aggregator/cca-faq). The exercise simplifies regulated distribution into a single-price monopoly graph.
+- [Land O’Lakes: member dairy producers](https://www.landolakesinc.com/who-we-are/) and [CHS: farmer ownership](https://www.chsinc.com/about-us/owners-and-investors/). Affiliation is factual; the price-taking farm scenarios are explicitly stylized teaching examples.
+
+The browser check completes all eight cases on desktop and phone layouts and checks each company’s diagnosis feedback, drawing tools, geometry, shading, saved stage, and reset isolation. It also verifies removal of the two requested slogans.

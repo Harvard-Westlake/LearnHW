@@ -284,3 +284,20 @@ footer{margin:0 16px;gap:16px;font-size:9px}
 .company-grid { grid-template-columns: repeat(2, minmax(230px, 340px)); }
 .company-mark.usps { background: #164877; font-family: Arial, sans-serif; font-size: 16px; letter-spacing: -.8px; }
 @media (max-width: 760px) { .company-grid { grid-template-columns: 1fr; } }
+
+/* Eight-case picker */
+.company-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.company-copy { min-width: 0; }
+.company-copy small { line-height: 1.4; }
+.company-mark.boeing { background: #164877; }
+.company-mark.sce { background: #c28b00; }
+.company-mark.starbucks { background: #006341; }
+.company-mark.mcdonalds { background: #da0016; color: #ffcc32; font-family: Arial, sans-serif; }
+.company-mark.land-o-lakes { background: #d1a525; color: #222; }
+.company-mark.chs { background: #3e704a; font-family: Arial, sans-serif; font-size: 15px; letter-spacing: -.5px; }
+@media (max-width: 1000px) { .company-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px) {
+  .company-card { padding: 14px 11px; gap: 9px; min-height: 96px; }
+  .company-copy strong { font-size: 15px; }
+  .company-copy small { font-size: 7px; letter-spacing: .4px; }
+}

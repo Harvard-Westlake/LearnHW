@@ -7,8 +7,10 @@ const sketches=[
  {demandUpper:[[0,80],[10,60]],demandLower:[[10,60],[14,36]],mrUpper:[[0,80],[10,40]],mrLower:[[10,0],[12,-24]],mc:[[0,10],[12,34]],atc:[[6,48],[10,30],[14,35]]}
 ];
 const clone=x=>structuredClone(x);
-test('Coca-Cola, USPS and four diagnoses are available',()=>{
- assert.equal(companies.length,2);assert.equal(companies[1].id,'usps');assert.equal(companies[1].structure,'monopoly');assert.equal(companies[0].structure,'oligopoly');assert.equal(structures.length,4);
+test('eight cases cover each of four market structures twice',()=>{
+ assert.equal(companies.length,8);
+ for(const structure of structures)assert.equal(companies.filter(c=>c.structure===structure.id).length,2);
+ assert.equal(new Set(companies.map(c=>c.id)).size,8);assert.equal(companies[1].id,'usps');assert.equal(companies[1].structure,'monopoly');assert.equal(companies[0].structure,'oligopoly');assert.equal(structures.length,4);
  assert.doesNotMatch(companies[0].story,/oligopoly|monopoly|competition/i);
 });
 test('different correct graph positions, scales and minima all pass',()=>{
@@ -109,4 +111,38 @@ test('each company keeps its own graph and stage across saves',()=>{
  const coke=sketches[0],postal=monopolies[0],cases={};
  for(const [id,c,kind] of [['coca-cola',coke,'oligopoly'],['usps',postal,'monopoly']]){const g=graphGeometry(c,kind);cases[id]={...blankCase(),stage:4,choice:kind,curves:c,output:g.output,price:g.pricePoint,shade:[[0,g.cost],g.pricePoint],solved:true};}
  const saved={version:3,current:'usps',cases};assert.deepEqual(parseProgress(JSON.stringify(saved)),saved);
+});
+
+const competitive={demand:[[0,60],[14,60]],mr:[[2,60],[12,60]],mc:[[0,20],[12,68]],atc:[[3,58],[6,44],[12,50]]};
+test('pure competition has horizontal coincident D = MR and output where MC reaches price',()=>{
+ assert.equal(validateGraph(competitive,true,'pure-competition'),null);
+ const g=graphGeometry(competitive,'pure-competition');assert.equal(g.gap,null);assert.equal(g.kink,null);
+ assert.equal(g.quantity,10);assert.equal(g.output[1],g.price);assert.ok(g.price>g.cost);
+ assert.ok(validateShade([[0,g.cost],g.pricePoint],competitive,'pure-competition'));
+ const slope=clone(competitive);slope.demand=[[0,90],[14,40]];assert.match(validateGraph(slope,true,'pure-competition'),/horizontal/);
+ const offset=clone(competitive);offset.mr=[[0,45],[12,45]];assert.match(validateGraph(offset,true,'pure-competition'),/same market price/);
+});
+test('monopolistic competition supports the standard short-run differentiated-firm graph',()=>{
+ for(const c of monopolies){
+  assert.equal(validateGraph(c,true,'monopolistic-competition'),null);
+  const g=graphGeometry(c,'monopolistic-competition');assert.equal(g.gap,null);assert.equal(g.price,g.lines.demand.value(g.quantity));assert.ok(g.price>g.lines.mr.value(g.quantity));
+ }
+ assert.match(validateGraph(competitive,true,'monopolistic-competition'),/downward/);
+});
+test('every case has its own scoped clues and wrong-answer feedback',()=>{
+ for(const c of companies){
+  assert.ok(c.story.length>100);assert.ok(c.focus);assert.ok(c.modelNote);
+  assert.doesNotMatch(c.story,/pure competition|monopolistic competition|oligopoly|monopoly/i);
+  for(const choice of structures.filter(x=>x.id!==c.structure))assert.match(diagnosisFeedback(c,choice.id),/correct market structure/);
+ }
+ for(const c of companies.filter(x=>x.structure==='pure-competition'))assert.match(c.focus,/Stylized teaching scenario: an individual/);
+});
+test('all eight cases persist independently, including normal profit in pure competition',()=>{
+ const cases={};for(const c of companies){
+  const curves=c.structure==='oligopoly'?sketches[0]:c.structure==='pure-competition'?competitive:monopolies[0],g=graphGeometry(curves,c.structure);
+  cases[c.id]={...blankCase(),stage:4,choice:c.structure,curves,output:g.output,price:g.pricePoint,shade:[[0,g.cost],g.pricePoint],solved:true};
+ }
+ const data={version:3,current:'starbucks',cases};assert.deepEqual(parseProgress(JSON.stringify(data)),data);
+ const normal=clone(competitive);normal.demand=[[0,44],[14,44]];normal.mr=[[2,44],[12,44]];const g=graphGeometry(normal,'pure-competition');
+ assert.equal(validateGraph(normal,true,'pure-competition'),null);assert.equal(g.outcome,'normal');
 });
