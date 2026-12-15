@@ -10,22 +10,68 @@
     body { background: #f8f9fa; }
     .brain-page { max-width: 1120px; }
     .brain-page h1 { margin: .25rem 0 .5rem; }
-    .brain-layout { display: grid; grid-template-columns: 205px minmax(0, 1fr); gap: 1rem; }
-    .brain-controls { padding: 1rem; background: #f8f9fa; border: 1px solid #e2e6eb; border-radius: 8px; align-self: start; }
-    .brain-controls label { display: block; font-weight: 600; margin-bottom: .5rem; }
-    .brain-controls select { width: 100%; padding: .65rem .5rem; font: inherit; color: #20252b; background: white; border: 1px solid #abb3bc; border-radius: 4px; }
-    .brain-controls select:focus-visible { outline: 2px solid #E60000; outline-offset: 3px; }
+    .brain-layout { display: grid; grid-template-columns: 205px minmax(0, 1fr) 205px; gap: 1rem; }
+    .brain-controls, .brain-extra-controls { padding: 1rem; background: #f8f9fa; border: 1px solid #e2e6eb; border-radius: 8px; align-self: start; }
+    .brain-controls { box-sizing: border-box; max-height: max(420px, min(80vh, 860px)); overflow-y: auto; overscroll-behavior: contain; }
+    .brain-extra-controls { box-sizing: border-box; max-height: max(420px, min(80vh, 860px)); overflow-y: auto; overscroll-behavior: contain; }
+    .brain-menu-label, .brain-extra-controls label { display: block; font-weight: 600; margin-bottom: .5rem; }
     .brain-controls p { font-size: .88rem; color: #59636c; margin-bottom: 0; }
+    .brain-region-menu > summary { padding: .65rem .5rem; color: #20252b; background: white; border: 1px solid #abb3bc; border-radius: 4px; cursor: pointer; }
+    .brain-region-content { margin-top: .4rem; padding: .3rem; background: white; border: 1px solid #d7dce2; border-radius: 4px; }
+    .brain-region-section > summary, .brain-division > summary { padding: .45rem .3rem; cursor: pointer; }
+    .brain-division { margin-left: .35rem; }
+    .brain-region-items { display: grid; gap: .15rem; padding: .2rem 0 .4rem .65rem; }
+    .brain-region-menu button { width: 100%; padding: .4rem .3rem; text-align: left; font: inherit; color: #20252b; background: transparent; border: 0; border-radius: 4px; cursor: pointer; }
+    .brain-region-menu button:hover:not(:disabled), .brain-region-menu [aria-current="true"] { background: #e8f1f9; }
+    .brain-region-menu button:disabled { opacity: .55; cursor: wait; }
+    .brain-region-menu summary:focus-visible, .brain-region-menu button:focus-visible { outline: 2px solid #E60000; outline-offset: 2px; }
+    .brain-grouping-note { margin: .65rem 0 .25rem; color: #65707c; font-size: .75rem; }
+    .effects-menu > summary { padding: .65rem .5rem; color: #20252b; background: white; border: 1px solid #abb3bc; border-radius: 4px; cursor: pointer; }
+    .effects-menu > summary:focus-visible, .effects-section > summary:focus-visible, .effects-options button:focus-visible { outline: 2px solid #E60000; outline-offset: 2px; }
+    .effects-menu-content { margin-top: .4rem; padding: .3rem; background: white; border: 1px solid #d7dce2; border-radius: 4px; }
+    .effects-section > summary { padding: .45rem .3rem; cursor: pointer; }
+    .effects-options { display: grid; gap: .15rem; padding: .2rem 0 .4rem .65rem; }
+    .effects-options button { width: 100%; padding: .4rem .3rem; text-align: left; font: inherit; color: #20252b; background: transparent; border: 0; border-radius: 4px; cursor: pointer; }
+    .effects-options button:hover, .effects-options button[aria-pressed="true"] { background: #e8f1f9; }
+    .neurotransmitter-details { margin-top: 1rem; padding-top: .75rem; border-top: 1px solid #d7dce2; font-size: .82rem; line-height: 1.45; }
+    .neurotransmitter-details h2 { font-size: 1rem; margin: 0 0 .4rem; }
+    .neurotransmitter-details h3 { font-size: .88rem; margin: .85rem 0 .2rem; }
+    .neurotransmitter-details p { margin: 0 0 .5rem; }
+    .neurotransmitter-details .sources { margin-top: 1rem; border-top: 1px solid #d7dce2; padding-top: .5rem; }
+    .neurotransmitter-details .sources ol { padding-left: 1.2rem; margin: .3rem 0 0; }
     .brain-details { margin-top: 1rem; padding-top: .75rem; border-top: 1px solid #d7dce2; }
     .brain-details h2 { font-size: 1rem; margin: 0 0 .4rem; }
     .brain-details p { margin: 0 0 .6rem; line-height: 1.5; }
+    .brain-details .sources { margin-top: .75rem; border-top: 1px solid #d7dce2; padding-top: .5rem; font-size: .78rem; }
+    .brain-details .sources ol { padding-left: 1.2rem; margin: .3rem 0 0; }
+    .brain-details .cortex-note { color: #59636c; font-size: .78rem; }
     #brain-view { width: 100%; height: min(80vh, 860px); min-height: 420px; position: relative; overflow: hidden; background: #fff; border: 1px solid #e2e6eb; border-radius: 8px; touch-action: none; }
     #brain-view canvas { display: block; width: 100%; height: 100%; }
     .zoom-controls { position:absolute; z-index:2; top:.75rem; right:.75rem; display:grid; gap:.4rem; }
     .zoom-controls button { width:2.5rem; height:2.5rem; border:1px solid #abb3bc; border-radius:5px; background:#fff; color:#28323c; font-size:1.4rem; line-height:1; cursor:pointer; box-shadow:0 1px 4px #0002; }
     .zoom-controls button:hover { background:#f1f3f5; }
     .zoom-controls button:focus-visible { outline:2px solid #E60000; outline-offset:2px; }
-    @media (max-width: 700px) { .brain-layout { grid-template-columns: 1fr; } #brain-view { min-height: 340px; height: 62vh; } }
+    .action-buttons { position: absolute; z-index: 3; right: .75rem; bottom: .75rem; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .35rem; max-width: calc(100% - 1.5rem); }
+    .action-buttons button { padding: .38rem .62rem; border: 1px solid #25587d; border-radius: 6px; background: #245d87; color: #fff; font: inherit; font-size: .78rem; font-weight: 600; cursor: pointer; box-shadow: 0 2px 8px #0003; }
+    .action-buttons button:hover:not(:disabled), .action-buttons button[aria-pressed="true"] { background: #174b71; }
+    .action-buttons button:disabled { opacity: .55; cursor: wait; }
+    .action-buttons button:focus-visible, .speaking-panel button:focus-visible, .speaking-panel a:focus-visible { outline: 2px solid #E60000; outline-offset: 2px; }
+    .speaking-panel { position: absolute; z-index: 3; top: .75rem; left: .75rem; box-sizing: border-box; width: min(305px, calc(100% - 1.5rem)); max-height: calc(100% - 5rem); overflow-y: auto; padding: .8rem; border: 1px solid #c5d3df; border-radius: 8px; background: #fffffff2; color: #20252b; box-shadow: 0 2px 10px #0002; font-size: .82rem; line-height: 1.4; cursor: auto; }
+    .speaking-panel[hidden] { display: none; }
+    .speaking-panel h2 { margin: 0 1.5rem .4rem 0; font-size: 1rem; }
+    .speaking-panel p { margin: .35rem 0; }
+    .speaking-panel .speaking-step { font-weight: 600; }
+    .speaking-panel ul { margin: .4rem 0; padding-left: 0; list-style: none; }
+    .speaking-panel li { margin-bottom: .25rem; padding-left: .45rem; border-left: 3px solid #c8242c; }
+    .speaking-controls { display: flex; gap: .35rem; margin-top: .6rem; }
+    .speaking-panel button { padding: .35rem .5rem; border: 1px solid #abb3bc; border-radius: 4px; background: #fff; color: #20252b; font: inherit; cursor: pointer; }
+    .speaking-panel #speaking-back { margin: .25rem 0 .5rem; }
+    .speaking-panel #speaking-close { position: absolute; top: .4rem; right: .4rem; display: grid; place-items: center; width: 1.8rem; height: 1.8rem; padding: 0; border: 0; background: transparent; font-size: 1.35rem; line-height: 1; }
+    .speaking-panel #speaking-close:hover { background: #e8f1f9; }
+    .speaking-panel button:disabled { opacity: .45; cursor: default; }
+    .speaking-panel .speaking-note { margin-top: .7rem; color: #59636c; font-size: .74rem; }
+    @media (max-width: 900px) { .brain-layout { grid-template-columns: 1fr; } #brain-view { min-height: 340px; height: 62vh; } .brain-controls, .brain-extra-controls { max-height: max(340px, 62vh); } }
+    @media (max-width: 500px) { .speaking-panel { width: min(240px, calc(100% - 1.5rem)); max-height: 55%; } }
   </style>
   <script type="importmap">
     { "imports": { "three": "./vendor/three.module.min.js" } }
@@ -37,8 +83,8 @@
     <h1>Brain Diagram</h1>
     <div class="brain-layout">
       <aside class="brain-controls">
-        <label for="hemisphere">Show</label>
-        <select id="hemisphere" disabled>
+        <span class="brain-menu-label">Show</span>
+        <select id="hemisphere" hidden disabled>
           <option value="whole">Whole brain</option>
           <option value="left">Left hemisphere</option>
           <option value="right">Right hemisphere</option>
@@ -54,12 +100,88 @@
           <option value="reticular">Reticular formation</option>
           <option value="cerebellum">Cerebellum</option>
           <option value="forebrain">Forebrain</option>
+          <option value="cerebral-cortex">Cerebral cortex</option>
+          <option value="frontal-lobes">Frontal lobes</option>
+          <option value="parietal-lobes">Parietal lobes</option>
+          <option value="occipital-lobes">Occipital lobes</option>
+          <option value="temporal-lobes">Temporal lobes</option>
+          <option value="motor-cortex">Motor cortex</option>
+          <option value="somatosensory-cortex">Somatosensory cortex</option>
         </select>
+        <details id="brain-region-menu" class="brain-region-menu">
+          <summary id="brain-region-current">Whole brain</summary>
+          <div class="brain-region-content">
+            <button type="button" data-brain-region="whole" disabled>Whole brain</button>
+            <details class="brain-region-section">
+              <summary>Hemispheres</summary>
+              <div class="brain-region-items">
+                <button type="button" data-brain-region="left" disabled>Left hemisphere</button>
+                <button type="button" data-brain-region="right" disabled>Right hemisphere</button>
+              </div>
+            </details>
+            <details class="brain-region-section">
+              <summary>Major Brain Divisions</summary>
+              <div class="brain-region-items">
+                <details class="brain-division">
+                  <summary data-brain-region="brainstem">Brainstem</summary>
+                  <div class="brain-region-items">
+                    <button type="button" data-brain-region="pons" disabled>Pons</button>
+                    <button type="button" data-brain-region="medulla" disabled>Medulla</button>
+                    <button type="button" data-brain-region="reticular" disabled>Reticular formation</button>
+                  </div>
+                </details>
+                <details class="brain-division">
+                  <summary data-brain-region="hindbrain">Hindbrain</summary>
+                  <div class="brain-region-items">
+                    <button type="button" data-brain-region="pons" disabled>Pons</button>
+                    <button type="button" data-brain-region="medulla" disabled>Medulla</button>
+                    <button type="button" data-brain-region="cerebellum" disabled>Cerebellum</button>
+                  </div>
+                </details>
+                <details class="brain-division">
+                  <summary data-brain-region="midbrain">Midbrain</summary>
+                  <div class="brain-region-items">
+                    <button type="button" data-brain-region="reticular" disabled>Reticular formation</button>
+                  </div>
+                </details>
+                <details class="brain-division">
+                  <summary data-brain-region="forebrain">Forebrain</summary>
+                  <div class="brain-region-items">
+                    <button type="button" data-brain-region="thalamus" disabled>Thalamus</button>
+                    <button type="button" data-brain-region="hypothalamus" disabled>Hypothalamus</button>
+                    <button type="button" data-brain-region="amygdala" disabled>Amygdala</button>
+                    <button type="button" data-brain-region="hippocampus" disabled>Hippocampus</button>
+                  </div>
+                </details>
+              </div>
+            </details>
+            <details class="brain-region-section">
+              <summary>Cortexes</summary>
+              <div class="brain-region-items">
+                <button type="button" data-brain-region="cerebral-cortex" disabled>Cerebral cortex</button>
+                <details class="brain-division">
+                  <summary data-brain-region="frontal-lobes">Frontal lobes</summary>
+                  <div class="brain-region-items">
+                    <button type="button" data-brain-region="motor-cortex" disabled>Motor cortex</button>
+                  </div>
+                </details>
+                <details class="brain-division">
+                  <summary data-brain-region="parietal-lobes">Parietal lobes</summary>
+                  <div class="brain-region-items">
+                    <button type="button" data-brain-region="somatosensory-cortex" disabled>Somatosensory cortex</button>
+                  </div>
+                </details>
+                <button type="button" data-brain-region="occipital-lobes" disabled>Occipital lobes</button>
+                <button type="button" data-brain-region="temporal-lobes" disabled>Temporal lobes</button>
+              </div>
+            </details>
+          </div>
+        </details>
         <p>Drag the brain to rotate it.</p>
-        <p>Left and right refer to the brain’s own sides.</p>
         <div class="brain-details" aria-live="polite" hidden>
           <h2 id="hemisphere-title"></h2>
           <p id="hemisphere-description"></p>
+          <div id="cortex-description" hidden></div>
         </div>
       </aside>
       <div id="brain-view" aria-label="Rotatable, zoomable three-dimensional brain model">
@@ -67,10 +189,110 @@
           <button id="zoom-in" type="button" aria-label="Zoom in">+</button>
           <button id="zoom-out" type="button" aria-label="Zoom out">−</button>
         </div>
+        <section id="speaking-panel" class="speaking-panel" aria-label="Speaking activity" hidden>
+          <button id="speaking-close" type="button" aria-label="Close action">×</button>
+          <h2 id="action-title">Speaking</h2>
+          <button id="speaking-back" type="button" hidden>← Back to speaking</button>
+          <p id="speaking-step" class="speaking-step" aria-live="polite"></p>
+          <p id="speaking-description"></p>
+          <ul id="speaking-regions"></ul>
+          <div class="speaking-controls">
+            <button id="speaking-previous" type="button">Previous</button>
+            <button id="speaking-play" type="button">Pause</button>
+            <button id="speaking-next" type="button">Next</button>
+          </div>
+          <p class="speaking-note">Click a flashing red area to explore it. Highlighted regions are illustrative, not a live recording of neurons. <a id="action-source" href="https://pmc.ncbi.nlm.nih.gov/articles/PMC4416556/" target="_blank" rel="noopener noreferrer">Speech network source</a></p>
+        </section>
+        <div class="action-buttons" aria-label="Brain actions">
+          <button type="button" data-action="speak" aria-pressed="false" disabled>Speak</button>
+          <button type="button" data-action="read" aria-pressed="false" disabled>Read</button>
+          <button type="button" data-action="music" aria-pressed="false" disabled>Listen to music</button>
+        </div>
       </div>
+      <aside class="brain-extra-controls">
+        <details id="effects-menu" class="effects-menu">
+          <summary>What affects the brain?</summary>
+          <div class="effects-menu-content">
+            <details id="neurotransmitter-menu" class="effects-section">
+              <summary>Neurotransmitters</summary>
+              <div class="effects-options">
+                <button type="button" data-neurotransmitter="acetylcholine" aria-pressed="false">Acetylcholine</button>
+                <button type="button" data-neurotransmitter="dopamine" aria-pressed="false">Dopamine</button>
+                <button type="button" data-neurotransmitter="serotonin" aria-pressed="false">Serotonin</button>
+                <button type="button" data-neurotransmitter="oxytocin" aria-pressed="false">Oxytocin</button>
+              </div>
+            </details>
+            <details id="drug-menu" class="effects-section">
+              <summary>Drugs</summary>
+              <div class="effects-options">
+                <button type="button" data-drug="alcohol" aria-pressed="false">Alcohol</button>
+                <button type="button" data-drug="cocaine" aria-pressed="false">Cocaine</button>
+                <button type="button" data-drug="opioids" aria-pressed="false">Opioids</button>
+                <button type="button" data-drug="nicotine" aria-pressed="false">Nicotine</button>
+              </div>
+            </details>
+          </div>
+        </details>
+        <div id="neurotransmitter-details" class="neurotransmitter-details" aria-live="polite" hidden>
+          <div id="oxytocin-content">
+          <h2>Oxytocin</h2>
+          <p data-brain-structure="whole">Oxytocin is made in the hypothalamus and works as both a hormone and a brain signal. More oxytocin signaling can support milk release, labor contractions, attention to social cues, and bonding. It does not reliably make everyone more trusting or confident: the effect depends on the person, the situation, and where in the brain it acts. <a href="https://my.clevelandclinic.org/health/articles/22618-oxytocin">[1]</a> <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC5374331/">[2]</a></p>
+          <h3 data-brain-structure="hypothalamus">Hypothalamus</h3>
+          <p>More output from oxytocin-making neurons here helps trigger milk let-down and strengthens contractions during labor. Oxytocin also changes how the hypothalamus responds to food: after an experimental nasal dose, people showed less hypothalamic activity when viewing high-calorie foods. <a href="https://my.clevelandclinic.org/health/articles/22618-oxytocin">[1]</a> <a href="https://www.nature.com/articles/s41598-017-04600-0">[8]</a></p>
+          <h3 data-brain-structure="amygdala">Amygdala</h3>
+          <p>More oxytocin can quiet the amygdala's alarm response to some social cues. For example, women given oxytocin showed less right-amygdala activity while hearing an infant cry; a less intense threat response could make it easier to attend to the baby's needs. This is not a guaranteed calming effect: some social situations produce the opposite response. <a href="https://psychiatryonline.org/doi/10.1176/appi.neuropsych.13030061">[3]</a> <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC5374331/">[2]</a></p>
+          <h3 data-brain-structure="hippocampus">Hippocampus</h3>
+          <p>Oxytocin signaling in the hippocampus helps form memories of individuals. In mice, disrupting its receptors makes it harder to recognize a mouse met before, so stronger signaling can help distinguish familiar from unfamiliar animals. In people, oxytocin changes hippocampus–amygdala communication during social cues, but a reliable boost to human memory has not been shown. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC6596267/">[9]</a> <a href="https://www.psychologie.uni-freiburg.de/abteilungen/psychobio/team/publikationen/kanat_heinrichs_domes_2013">[7]</a></p>
+          <h3 data-brain-structure="forebrain">Forebrain</h3>
+          <p>Oxytocin can make social signals stand out in forebrain circuits. For example, adding oxytocin to the auditory cortex in mice made pup distress calls easier to detect and helped adults retrieve pups. In humans, oxytocin also changes activity in frontal areas used to interpret social cues; it does not raise activity across the whole forebrain. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC5834368/">[15]</a> <a href="https://psychiatryonline.org/doi/10.1176/appi.neuropsych.13030061">[3]</a></p>
+          <h3 data-brain-structure="midbrain">Midbrain</h3>
+          <p>More oxytocin can make social signals more noticeable in the ventral tegmental area, a midbrain reward circuit. In one human experiment it increased this area's response to cues predicting either a friendly face or an angry face. That could change how strongly someone anticipates social approval or rejection; it does not simply create a good feeling. <a href="https://pubmed.ncbi.nlm.nih.gov/23419544/">[10]</a></p>
+          <h3 data-brain-structure="brainstem">Brainstem</h3>
+          <p>Oxytocin can change brainstem circuits that connect emotions with automatic body responses. In rats, oxytocin acting in the amygdala reduced fear signals sent to the brainstem, making freezing less likely. Other brainstem circuits use oxytocin signals to adjust feeding and drinking. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC5374331/">[2]</a> <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC4421744/">[11]</a> <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC5705772/">[12]</a></p>
+          <h3 data-brain-structure="hindbrain">Hindbrain</h3>
+          <p>Stronger oxytocin signaling in parts of the hindbrain can help stop eating or drinking once the body has enough. In rodents, medullary circuits strengthen gut fullness signals, while a pontine circuit limits water intake after drinking. These are effects of specific nuclei, not of every part of the hindbrain. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC4421744/">[11]</a> <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC5705772/">[12]</a></p>
+          <h3 data-brain-structure="medulla">Medulla</h3>
+          <p>More oxytocin signaling in the nucleus of the solitary tract helps the medulla use stomach and gut signals to end a meal. For example, rodents with active oxytocin receptors here eat smaller meals when fullness signals arrive; blocking those receptors weakens this response. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC4421744/">[11]</a></p>
+          <h3 data-brain-structure="pons">Pons</h3>
+          <p>Oxytocin-responsive neurons in the parabrachial nucleus, a pontine region, help stop drinking after enough water has been taken in. Activating these neurons made thirsty mice drink less water and salt solution. This is a fluid-balance effect, not evidence that oxytocin changes every function of the pons. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC5705772/">[12]</a></p>
+          <h3 data-brain-structure="thalamus">Thalamus</h3>
+          <p>More oxytocin can change how the thalamus connects with other regions. In a study of men given intranasal oxytocin, the left thalamus showed stronger local network clustering at rest. This suggests changed coordination of signals, but no specific improvement in attention or sensation has been demonstrated from that result. <a href="https://www.frontiersin.org/journals/pharmacology/articles/10.3389/fphar.2024.1460513/full">[5]</a></p>
+          <h3 data-brain-structure="reticular">Reticular formation</h3>
+          <p>Oxytocin can affect nearby brainstem alertness circuits. Activating oxytocin neurons that connect to the locus coeruleus made male rats spend more time investigating a new object, an example of increased attention. A direct effect on the entire reticular formation—or a predictable change in human alertness—has not been established. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC8395169/">[13]</a></p>
+          <h3 data-brain-structure="cerebellum">Cerebellum</h3>
+          <p>More oxytocin can change the cerebellum's communication with other brain areas. In human imaging, oxytocin altered measures of cerebellar network connectivity at rest. That is a measurable brain effect, but it has not been shown to improve balance or movement, or to cause a specific social behavior. <a href="https://www.nature.com/articles/s42003-020-01610-z">[6]</a></p>
+          <h3 data-brain-structure="left">Left hemisphere</h3>
+          <p>More oxytocin can change activity in particular left-side circuits. For example, during exposure to stress-related smells, it strengthened connectivity involving the left middle frontal gyrus and face-processing areas. That could affect attention to another person's face in a tense interaction, but it is not an effect on the entire left hemisphere. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC6300531/">[14]</a></p>
+          <h3 data-brain-structure="right">Right hemisphere</h3>
+          <p>More oxytocin can change activity in particular right-side circuits. For example, women given oxytocin showed a smaller right-amygdala response to an infant's cry, which may make the sound feel less threatening. This does not mean the whole right hemisphere becomes calmer. <a href="https://psychiatryonline.org/doi/10.1176/appi.neuropsych.13030061">[3]</a></p>
+          <details class="sources">
+            <summary>Sources</summary>
+            <ol>
+              <li><a href="https://my.clevelandclinic.org/health/articles/22618-oxytocin">Cleveland Clinic: Oxytocin</a></li>
+              <li><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC5374331/">Fineberg &amp; Ross: Oxytocin and the Social Brain</a></li>
+              <li><a href="https://psychiatryonline.org/doi/10.1176/appi.neuropsych.13030061">Stevens et al.: Oxytocin and Behavior</a></li>
+              <li><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC4076102/">Oxytocin Influence on NTS</a></li>
+              <li><a href="https://www.frontiersin.org/journals/pharmacology/articles/10.3389/fphar.2024.1460513/full">Human resting-state imaging study</a></li>
+              <li><a href="https://www.nature.com/articles/s42003-020-01610-z">Human connectivity study</a></li>
+              <li><a href="https://www.psychologie.uni-freiburg.de/abteilungen/psychobio/team/publikationen/kanat_heinrichs_domes_2013">Human social-brain imaging review</a></li>
+              <li><a href="https://www.nature.com/articles/s41598-017-04600-0">Hypothalamus and food-cue study</a></li>
+              <li><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC6596267/">Hippocampal social-memory study in mice</a></li>
+              <li><a href="https://pubmed.ncbi.nlm.nih.gov/23419544/">Human midbrain social-cue study</a></li>
+              <li><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC4421744/">Medullary feeding study in rodents</a></li>
+              <li><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC5705772/">Pontine fluid-intake study in mice</a></li>
+              <li><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC8395169/">Brainstem attention study in rats</a></li>
+              <li><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC6300531/">Human stress-cue imaging study</a></li>
+              <li><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC5834368/">Auditory-cortex review</a></li>
+            </ol>
+          </details>
+          </div>
+          <div id="additional-neurotransmitter-content" hidden></div>
+        </div>
+      </aside>
     </div>
+    <p id="brain-grouping-note" class="brain-grouping-note" hidden>This structure appears in multiple groupings.</p>
     <p style="font-size:.75rem;color:#65707c">Anatomy: OpenNeuro and <a href="https://lifesciencedb.jp/bp3d/">BodyParts3D, © DBCLS</a> (<a href="https://creativecommons.org/licenses/by-sa/2.1/jp/">CC BY-SA 2.1 JP</a>). <a href="./ASSET-LICENSE.txt">Model credits</a></p>
   </main>
-  <script type="module" src="./brain.js?v=limbic-1"></script>
+  <script type="module" src="./brain.js?v=brain-menu-2"></script>
 </body>
 </html>
