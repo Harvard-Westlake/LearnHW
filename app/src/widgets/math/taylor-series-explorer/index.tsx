@@ -294,7 +294,7 @@ export default function TaylorSeriesExplorer() {
             <section className="panel xp-controls-panel">
               <h2 className="h6 eyebrow" id="taylor-controls-heading">Controls</h2>
               <div>
-                <label className="label" htmlFor="taylor-example">Example</label>
+                <label className="label" htmlFor="taylor-example">Function</label>
                 <select
                   className="select"
                   id="taylor-example"
@@ -570,9 +570,38 @@ export default function TaylorSeriesExplorer() {
           </p>
           <p>
             Keeping finitely many terms gives a <strong>Taylor polynomial</strong>, which lets you estimate the
-            function’s value near the center with simple arithmetic. For example, the quadratic Taylor polynomial
+            function’s value near the center with simple arithmetic.
+          </p>
+          <p>
+            For example, the quadratic Taylor polynomial
             for <Tex tex="e^x" /> centered at zero is <Tex tex="1+x+\frac{x^2}{2}" />, giving <Tex tex="e^{0.1}\approx 1.105" />.
           </p>
+          <h3 className="h5">What is error estimation?</h3>
+          <p>
+            <strong>Error estimation</strong> tells you how far a Taylor polynomial’s prediction could be from the
+            actual function value. An <strong>error bound</strong> gives an upper limit on that difference, even
+            when you don’t know the actual value.
+          </p>
+          <p>
+            When both values are available, the widget calculates the <strong>absolute error</strong>,{' '}
+            <Tex tex="|f(x)-P_n(x)|" />. This is the vertical distance between
+            the two curves at the test point.
+          </p>
+          <h3 className="h5">What is convergence?</h3>
+          <p>
+            At a fixed test point, a Taylor series <strong>converges</strong> if its partial sums{' '}
+            <Tex tex="P_n(x)" /> approach a finite limit as you keep adding terms.
+            When the limit equals <Tex tex="f(x)" />, the absolute error approaches zero.
+          </p>
+          <p>
+            The <strong>interval of convergence</strong> is the set of x-values where the series converges,
+            including any endpoints where it converges.
+          </p>
+          <p><strong>Try the Geometric example</strong> and raise the order at each test point.</p>
+          <ul>
+            <li>At <Tex tex="x=0.5" />, the series converges and the absolute error shrinks.</li>
+            <li>At <Tex tex="x=1.2" />, the series diverges and the absolute error grows.</li>
+          </ul>
         </section>
       </div>
     </main>

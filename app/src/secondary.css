@@ -3507,13 +3507,26 @@ code:not(pre code) {
 }
 .taylor-definition {
   max-width: 68rem;
-  margin: .85rem auto 0;
+  margin: 1.5rem auto 0;
+  padding: clamp(1rem, 4vw, 2.5rem);
+}
+.taylor-definition p,
+.taylor-definition ul {
+  max-width: 65ch;
+  margin-bottom: 1rem;
+  line-height: 1.7;
+}
+.taylor-definition h3 {
+  margin: 2rem 0 .75rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--hw-secondary-gray, #ddd);
 }
 .taylor-definition .xp-equation-strip {
   justify-content: center;
-  margin-bottom: .75rem;
+  margin-block: 1.25rem;
 }
-.taylor-definition p:last-child { margin-bottom: 0; }
+.taylor-definition li + li { margin-top: .5rem; }
+.taylor-definition > :last-child { margin-bottom: 0; }
 
 .xp-layout {
   display: grid;
