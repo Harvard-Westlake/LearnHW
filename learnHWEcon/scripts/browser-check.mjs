@@ -25,28 +25,60 @@ try{
    if(['demandUpper','demandLower','mrUpper','mrLower'].includes(key))await page.locator(`[data-segment="${key}"]`).click();
   };
   await page.goto('http://127.0.0.1:5173');
-  assert.ok(await page.getByText('Meet the four market structures',{exact:true}).isVisible());
+  assert.ok(await page.getByText('Learn the four market structures',{exact:true}).isVisible());
+  assert.equal(await page.locator('.learning-path [data-view]').count(),2);
   assert.equal(await page.locator('.intro-card').count(),1);
   assert.equal(await page.locator('.model-tab').count(),4);
-  assert.equal(await page.locator('[data-company]').count(),0);
   assert.equal(await page.evaluate(()=>localStorage.getItem('learnhw-market-structures-v2')),null);
   for(let i=0;i<4;i++){
+   await page.locator('.model-tabs').evaluate(node=>node.scrollIntoView({block:'center'}));
    await page.locator(`[data-intro-index="${i}"]`).click();
    assert.equal(await page.locator('.intro-facts > div').count(),3);
-   await page.locator('[data-intro-action="demo"]').click();
-   assert.equal(await page.locator('[data-intro-action="demo"]').getAttribute('aria-pressed'),'true');
-   const message=await page.locator('.intro-explanation').innerText();assert.ok(message.length>60);
-   if(i===1){assert.match(message,/regulars stay/);assert.match(message,/others switch/);}
+   assert.equal(await page.locator('.walking-customer').count(),6);
+   assert.equal(await page.locator('#lesson-graph').count(),1);
+   for(const text of await page.locator('#lesson-graph text').allTextContents())assert.doesNotMatch(text,/\d/);
+   const initial=await page.locator('#demo-price').innerText();
+   await page.getByRole('button',{name:'Increase price',exact:true}).click();
+   assert.notEqual(await page.locator('#demo-price').innerText(),initial);
+   assert.ok(await page.locator('.is-walking').count()>0);
+   assert.ok(await page.locator('.walking-customer').evaluateAll(nodes=>nodes.some(node=>node.getAnimations().some(a=>a.playState!=='finished'))));
+   if(i===0)assert.equal(await page.locator('[data-person][data-destination="seller-a"]').count(),0);
+   if(i===1){assert.equal(await page.locator('[data-person][data-destination="seller-a"]').count(),3);assert.match(await page.locator('#market-outcome').innerText(),/Regulars/);}
+   if(i===3){assert.equal(await page.locator('[data-destination="uses-less"]').count(),1);assert.equal(await page.locator('[data-person][data-destination="seller-a"]').count(),5);}
+   await page.getByRole('button',{name:'Reset',exact:true}).click();
+   assert.equal(await page.locator('#demo-price').innerText(),initial);
+   if(i===2){
+    await page.getByRole('button',{name:'Decrease price',exact:true}).click();assert.equal(await page.locator('[data-person][data-destination="seller-a"]').count(),5);
+    await page.getByRole('button',{name:'Let rivals match the cut',exact:true}).click();assert.equal(await page.locator('[data-person][data-destination="seller-a"]').count(),2);
+    assert.match(await page.locator('#market-outcome').innerText(),/match the price cut/);
+   }
+   for(const key of i===0?['demand','mc','atc']:['demand','mr','mc','atc']){
+    await page.locator(`.line-explain-button[data-explain-line="${key}"]`).click();
+    assert.equal(await page.locator(`.lesson-line[data-explain-line="${key}"]`).getAttribute('aria-pressed'),'true');
+    assert.ok((await page.locator('#curve-explanation').innerText()).length>100);
+    if(key==='mr'){assert.match(await page.locator('.marginal-breakdown').innerText(),/\+\$3/);assert.match(await page.locator('.marginal-breakdown').innerText(),/−\$2/);assert.match(await page.locator('.marginal-breakdown').innerText(),/\+\$1/);}
+   }
+   // SVG curves themselves support keyboard selection; buttons are not the only way in.
+   const curve=page.locator('.lesson-line[data-explain-line="mc"]');await curve.focus();await page.keyboard.press('Enter');
+   assert.match(await page.locator('#curve-explanation-title').innerText(),/MC rises/);
+   if(i!==0){
+    await page.locator('#lesson-graph').evaluate(svg=>svg.scrollIntoView({block:'center'}));
+    const hit=await page.locator('.lesson-line[data-explain-line="mr"] .curve-hit-area').first().evaluate(path=>{
+     const point=path.getPointAtLength(path.getTotalLength()*.2),screen=point.matrixTransform(path.getScreenCTM());return{x:screen.x,y:screen.y};
+    });
+    if(mobile)await page.touchscreen.tap(hit.x,hit.y);else await page.mouse.click(hit.x,hit.y);
+    assert.match(await page.locator('#curve-explanation-title').innerText(),/MR is below demand/);
+   }
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
-   await page.screenshot({path:`/tmp/intro-model-${i}-${mobile?'mobile':'desktop'}.png`,fullPage:true});
-   await page.locator('[data-intro-action="demo"]').click();
-   assert.equal(await page.locator('[data-intro-action="demo"]').getAttribute('aria-pressed'),'false');
+   await page.waitForFunction(()=>document.querySelectorAll('.is-walking').length===0);
+   await page.screenshot({path:`/tmp/learning-model-${i}-${mobile?'mobile':'desktop'}.png`,fullPage:true});
   }
   await page.locator('[data-intro-action="previous"]').click();assert.match(await page.locator('#intro-card-title').innerText(),/Oligopoly/);
   await page.locator('[data-intro-action="next"]').click();assert.match(await page.locator('#intro-card-title').innerText(),/Monopoly/);
   await page.getByRole('button',{name:'Choose a company',exact:false}).click();
   await page.reload();assert.equal(await page.locator('.model-introduction').count(),0);
   assert.equal(await page.locator('[data-company]').count(),8);
+  assert.ok(await page.getByRole('button',{name:'Learn the four models',exact:true}).isVisible());
   assert.doesNotMatch(await page.locator('body').innerText(),/A LITTLE DETECTIVE WORK|Read between the lines\. Find the market power\. Build the graph\./);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   await page.screenshot({path:`/tmp/eight-companies-${mobile?'mobile':'desktop'}.png`,fullPage:true});
@@ -65,7 +97,7 @@ try{
    if(index===0){
     await choose('mc');await tap(0,24);assert.equal(await page.locator('.point-progress .placed').count(),1);
     if(!mobile){await page.locator('#graph').hover();assert.ok((await page.locator('#drawing-preview').getAttribute('d')).length>0);}
-    await page.getByRole('button',{name:'Four models',exact:true}).click();
+    await page.getByRole('button',{name:'Learn the four models',exact:true}).click();
     assert.ok(await page.locator('.model-introduction').isVisible());
     await page.getByRole('button',{name:'Go to practice',exact:false}).click();
     assert.equal(await page.locator('.point-progress .placed').count(),1);
@@ -113,6 +145,16 @@ try{
   assert.equal(Object.values((await saved()).cases).filter(c=>c.solved).length,7);
   await page.evaluate(()=>localStorage.setItem('learnhw-market-structures-v2','broken'));await page.reload();assert.ok(await page.getByText('What’s the story behind the market?').isVisible());
   assert.deepEqual(errors,[]);await context.close();
-  console.log(`PASS: all eight cases on ${mobile?'phone':'desktop'}; introductory cards, demos, skip/review, preserved drawing, diagnosis, correct graph model, wrong answers, persistence, unnumbered axes, removed slogans, and isolated reset.`);
+  console.log(`PASS: all eight cases on ${mobile?'phone':'desktop'}; prominent learning entry, animated price changes, clickable graph explanations, learning/practice navigation, preserved drawing, diagnosis, correct graph model, wrong answers, persistence, unnumbered axes, removed slogans, and isolated reset.`);
  }
+ const reduced=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
+ const reducedPage=await reduced.newPage();
+ await reducedPage.addInitScript(()=>localStorage.setItem('learnhw-market-intro-seen-v1','true'));
+ await reducedPage.goto('http://127.0.0.1:5173');
+ assert.ok(await reducedPage.locator('.model-introduction').isVisible());
+ await reducedPage.getByRole('button',{name:'Increase price',exact:true}).click();
+ assert.equal(await reducedPage.locator('.is-walking').count(),0);
+ assert.equal(await reducedPage.locator('[data-person][data-destination="seller-a"]').count(),0);
+ await reduced.close();
+ console.log('PASS: reduced-motion customer changes and an old intro-seen preference cannot hide learning.');
 }finally{await browser.close();}

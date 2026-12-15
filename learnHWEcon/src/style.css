@@ -376,3 +376,108 @@ footer{margin:0 16px;gap:16px;font-size:9px}
   .intro-explanation { font-size: 14px; min-height: 0; }
   .intro-navigation .btn { padding-inline: 12px; }
 }
+
+/* Learning is a visible main-page destination, including during practice. */
+.learning-path { position: sticky; top: 0; z-index: 30; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 10px 0; margin: -10px 0 26px; background: #f2f0ec; }
+.path-option { display: flex; align-items: center; gap: 13px; min-height: 88px; padding: 17px; background: white; border: 1px solid #d6d1c6; text-align: left; }
+.path-option.is-current { border: 2px solid var(--red); padding: 16px; background: #fffafb; }
+.path-number { display: grid; place-items: center; flex-shrink: 0; width: 32px; height: 32px; background: #f0ede5; font-size: 14px; font-weight: 700; }
+.is-current .path-number { background: var(--red); color: white; }
+.path-option strong { display: block; font-size: 19px; line-height: 1.3; }
+.path-option small { display: block; font-size: 12px; color: #666; line-height: 1.4; margin-top: 5px; }
+.path-arrow { margin-left: auto; font-size: 23px; color: var(--red); }
+.path-option:hover { border-color: var(--red); }
+.intro-card, .company-section, #models-title { scroll-margin-top: 125px; }
+.intro-example { justify-content: flex-start; align-items: stretch; }
+.intro-example .example-label { margin-bottom: 12px; }
+.live-market { width: 100%; }
+.market-scene { display: block; width: 100%; aspect-ratio: 600/285; }
+.scene-seller { color: #73776a; }
+.scene-seller.chosen-seller { color: var(--red); }
+.scene-seller-name { font-size: 18px; font-weight: 700; fill: currentColor; }
+.scene-price { font-size: 25px; font-weight: 700; fill: currentColor; }
+.use-less-destination text { font-size: 18px; fill: #2572a5; }
+.use-less-destination .scene-detail { font-size: 15px; fill: #666; }
+.walking-customer { color: #39495a; fill: currentColor; transform-origin: 0 0; }
+.person-leg { transform-origin: 0px 10px; }
+.is-walking .leg-left { animation: person-step .22s ease-in-out infinite alternate; }
+.is-walking .leg-right { animation: person-step .22s ease-in-out infinite alternate-reverse; }
+@keyframes person-step { from { transform: rotate(-22deg); } to { transform: rotate(22deg); } }
+.price-control-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 13px 0; border-top: 1px solid #ded9cf; }
+.price-control-row > div:first-child > span { display: block; font-size: 12px; }
+.price-control-row small { font-size: 11px; color: #666; }
+#demo-price { display: block; font-size: 27px; line-height: 1.2; }
+.price-arrows { display: flex; gap: 8px; }
+.price-arrow { width: 48px; height: 48px; border: 1px solid var(--red); background: white; font-size: 26px; line-height: 1; color: var(--red); }
+.price-arrow:hover { background: var(--red); color: white; }
+.price-arrow:disabled { color: #aaa; border-color: #d5d0c5; background: #eeece5; cursor: default; }
+.demo-reset { font-size: 12px; }
+.market-outcome { padding: 11px 12px; margin: 8px 0; border-left: 3px solid var(--gold); background: white; font-size: 14px; line-height: 1.6; min-height: 89px; }
+.scene-note { color: #777; font-size: 10px; margin: 6px 0 0; }
+.rival-match { width: 100%; margin: 3px 0 8px; }
+.intro-graph-section { grid-column: 1/-1; border-top: 1px solid #dedad2; padding-top: 27px; }
+.example-graph-heading h3 { font-size: 24px; margin-bottom: 7px; }
+.example-graph-heading > p:last-child { color: #666; font-size: 12px; margin-bottom: 19px; }
+.example-graph-layout { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+.lesson-graph-wrap { border: 1px solid #e4e0d6; background: white; }
+#lesson-graph { display: block; width: 100%; }
+.lesson-curve { fill: none; stroke-width: 2.5; }
+.curve-hit-area { fill: none; stroke: transparent; stroke-width: 22px; vector-effect: non-scaling-stroke; pointer-events: stroke; }
+.lesson-line { cursor: pointer; }
+.lesson-line.is-selected .lesson-curve { stroke-width: 4; }
+.lesson-line:focus-visible .lesson-curve { stroke-width: 5; filter: drop-shadow(0 0 2px var(--line-color)); }
+.lesson-line:focus-visible { outline: none; }
+.atc-minimum-marker { opacity: 0; pointer-events: none; }
+.atc-minimum-marker.is-selected { opacity: 1; }
+.lesson-line-buttons { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.line-explain-button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 7px 14px; border: 1px solid #d9d4c9; background: white; color: #444; font-size: 13px; font-weight: 600; }
+.line-explain-button i { width: 18px; height: 3px; background: var(--line-color); }
+.line-explain-button.is-selected { border: 2px solid var(--line-color); padding: 6px 13px; color: var(--line-color); background: #f7f6f2; }
+.curve-explanation { padding: 22px; background: #f7f6f2; min-height: 310px; }
+.line-definition { font-size: 11px; color: #666; font-weight: 700; letter-spacing: .5px; margin: 0 0 10px; }
+.curve-explanation h4 { font-size: 21px; line-height: 1.3; margin: 0 0 13px; }
+.curve-explanation > p:not(.line-definition) { font-size: 14px; line-height: 1.65; }
+.reason-steps { display: grid; gap: 10px; margin-top: 17px; }
+.reason-steps > div { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 9px; padding-top: 10px; border-top: 1px solid #ded9cf; font-size: 12px; line-height: 1.5; }
+.reason-steps > div > span:last-child { color: #555; }
+.revenue-comparison { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 18px 0 12px; }
+.revenue-comparison > div { display: grid; gap: 6px; padding: 12px; background: white; border: 1px solid #dfd9cd; }
+.revenue-comparison small { color: #666; font-size: 9px; font-weight: 700; letter-spacing: .4px; }
+.revenue-comparison strong { font-size: 17px; }
+.revenue-comparison span { font-size: 12px; }
+.curve-explanation .revenue-result { border-left: 3px solid var(--red); padding-left: 11px; }
+.curve-extra { margin-top: 18px; padding-top: 13px; border-top: 1px solid #ddd7cc; }
+@media (max-width: 760px) {
+  .learning-path { gap: 8px; margin-bottom: 20px; }
+  .path-option { min-height: 94px; padding: 10px; gap: 8px; }
+  .path-option.is-current { padding: 9px; }
+  .path-option strong { font-size: 13px; }
+  .path-option small { font-size: 10px; }
+  .path-number { width: 23px; height: 23px; font-size: 11px; }
+  .path-arrow { display: none; }
+  .models-heading { flex-direction: column; }
+  .models-heading .btn { align-self: flex-end; }
+  .intro-card { padding-inline: 14px; }
+  .example-graph-layout { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .example-graph-heading h3 { font-size: 22px; }
+  .curve-explanation { padding: 18px 14px; min-height: 0; }
+  .curve-explanation h4 { font-size: 20px; }
+  .line-explain-button { flex: 1; padding-inline: 10px; }
+  .line-explain-button.is-selected { padding-inline: 9px; }
+  .market-outcome { min-height: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .person-leg { animation: none !important; } }
+.marginal-breakdown { display: grid; gap: 8px; font-size: 12px; margin-top: 13px; }
+.marginal-breakdown > span { display: flex; justify-content: space-between; gap: 12px; }
+.marginal-breakdown > span:last-child { border-top: 2px solid #da0016; padding-top: 8px; color: #b00012; font-weight: 700; }
+.model-tabs, #curve-explanation { scroll-margin-top: 130px; }
+.lesson-line:focus { outline: none; }
+#lesson-graph, .lesson-line { -webkit-tap-highlight-color: transparent; }
+.path-option { min-height: 76px; padding: 13px; }
+.path-option.is-current { padding: 12px; }
+.path-option strong { font-size: 17px; }
+@media (max-width: 760px) {
+  .path-option { min-height: 80px; padding: 9px; }
+  .path-option.is-current { padding: 8px; }
+  .path-option strong { font-size: 13px; }
+}

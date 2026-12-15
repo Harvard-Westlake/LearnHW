@@ -13,7 +13,11 @@ The farm cases explicitly describe stylized individual member farms, not the coo
 
 Run `npm run dev`, then open http://localhost:5173. Node.js 22 or newer is required; the browser application has no runtime dependencies or build step.
 
-New visitors start with four introductory cards, shown one at a time. Each uses a concrete example, three short facts, and a small interactive demonstration. The café example explains why some customers stay after a price increase while others switch. Students can go straight to practice; the separate introduction preference remembers that choice. The header's “Four models” button reopens the cards without changing saved progress or pending drawing points. Guided practice is not part of this change.
+Learning and practice have large, persistent main-page buttons. Lessons appear by default at the root URL; `#learn` and `#practice` retain the selected view on reload. Returning students can always see the learning entry while practicing. A previous “introduction seen” preference no longer hides the lessons.
+
+Each model includes ↑/↓ price controls and six illustrated customers. Raising a wheat farm's price sends its buyers to equivalent sellers. Café price rises retain some regulars and send others to alternatives. A mobile-network price cut attracts buyers until rivals match it; an unmatched rise loses customers. Monopoly customers can reduce use without switching to an invented competitor. People move using cancellable Web Animations with stepping legs. Reduced-motion settings move them immediately without walking animations.
+
+Every lesson has an unnumbered example graph. Curves have generous click targets, keyboard support, and equivalent labeled buttons. Selecting a line highlights it and displays a concise explanation of its shape. MR includes separate before/after sales totals and an explicit new-sale revenue minus earlier-sales loss calculation. MC and ATC explanations highlight the cost minimum. These example prices and diagrams are illustrations, not company data. Switching between learning and practice preserves saved progress and pending drawing points.
 
 The full-width diagnosis screen offers pure competition, monopolistic competition, monopoly, and oligopoly. Correctly diagnosing a company opens a qualitative drawing canvas. Choose a colored D, MR, MC, or ATC tool and tap points. There are no axis numbers, coordinate forms, target dots, coordinate tables, or numerical results. Axes and equilibrium markers use symbolic labels. The optional field guide holds background explanations.
 
@@ -50,4 +54,4 @@ Case background sources:
 
 The browser check completes all eight cases on desktop and phone layouts and checks each company’s diagnosis feedback, drawing tools, geometry, shading, saved stage, and reset isolation. It also verifies removal of the two requested slogans.
 
-Introductory-card checks cover model navigation, demo reset, skip/review, phone layout, and returning to a partially drawn curve without losing its pending point.
+Learning checks cover visible entry points, all price controls, actual walking animations, customer destinations, rival price matching, reset, clickable and keyboard-selectable graph curves, brief MR calculations, reduced-motion behavior, phone layout, and preserving a partially drawn curve when changing views.
