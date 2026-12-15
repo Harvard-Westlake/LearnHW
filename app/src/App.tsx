@@ -39,6 +39,7 @@ const BinaryExplorer = lazy(() => import('./pages/BinaryExplorer.tsx'))
 const QuadraticExplorer = lazy(() => import('./widgets/math/quadratic-explorer/index.tsx'))
 const ExponentialExplorer = lazy(() => import('./widgets/math/exponential-explorer/index.tsx'))
 const LogarithmicExplorer = lazy(() => import('./widgets/math/logarithmic-explorer/index.tsx'))
+const TaylorSeriesExplorer = lazy(() => import('./widgets/math/taylor-series-explorer/index.tsx'))
 const Sha1FlowExplorer = lazy(() => import('./pages/Sha1FlowExplorer.tsx'))
 const RsaCrackerExplorer = lazy(() => import('./pages/RsaCrackerExplorer.tsx'))
 const IndexTreeVisualizer = lazy(() => import('./pages/IndexTreeVisualizer.tsx'))
@@ -140,6 +141,7 @@ export default function App() {
         <Route path="math/quadratic-explorer" element={lazyRoute(<QuadraticExplorer />)} />
         <Route path="math/exponential-explorer" element={lazyRoute(<ExponentialExplorer />)} />
         <Route path="math/logarithmic-explorer" element={lazyRoute(<LogarithmicExplorer />)} />
+        <Route path="math/taylor-series-explorer" element={lazyRoute(<TaylorSeriesExplorer />)} />
         <Route path="math/:widget" element={<WidgetRoute widgets={MATH_WIDGETS} backTo="/math" />} />
         <Route path="code" element={<Code />} />
         <Route path="code/overview" element={lazyRoute(<Cryptography />)} />

@@ -2,7 +2,7 @@ import type React from 'react'
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { clamp, formatNumber } from '../utils/format'
 import { Tex } from './tex'
-import type { Plane, Point, ZoomAxis } from '../utils/plane'
+import { inPlane, type Plane, type Point, type ZoomAxis } from '../utils/plane'
 
 /**
  * Shared building blocks for the "transformation explorer" family of math
@@ -374,6 +374,8 @@ export type CoordinatePlaneProps = {
   children?: ReactNode
   /** Drawn on top, unclipped (markers, labels). */
   overlay?: ReactNode
+  /** Select a point by pressing inside the plot. With panning enabled, a click selects and only marked handles drag. */
+  onPlotSelect?: (point: Point) => void
   /** Drag moves the window by (dx, dy) plane units. */
   onPan?: (dx: number, dy: number) => void
   /**
@@ -381,6 +383,8 @@ export type CoordinatePlaneProps = {
    * `axis` is Shift → 'x', Alt/Option → 'y', otherwise `zoomAxis`.
    */
   onZoom?: (factor: number, anchor: Point, axis: ZoomAxis) => void
+  /** Exponential scale per unit of wheel movement. */
+  wheelZoomSensitivity?: number
   /** Default zoom direction when no modifier key is held. */
   zoomAxis?: ZoomAxis
   /** Double-click. */
@@ -388,15 +392,16 @@ export type CoordinatePlaneProps = {
 }
 
 export function CoordinatePlane({
-  plane, id, title, desc, children, overlay, onPan, onZoom, zoomAxis = 'both', onResetView,
+  plane, id, title, desc, children, overlay, onPlotSelect, onPan, onZoom,
+  wheelZoomSensitivity = 0.003, zoomAxis = 'both', onResetView,
 }: CoordinatePlaneProps) {
   const { width, height, margin, plotWidth, plotHeight, mapX, mapY, xTicks, yTicks, xLabelEvery = 1, yLabelEvery = 1 } = plane
   const clipId = `${id}-clip`
   const showXAxis = plane.yMin <= 0 && plane.yMax >= 0
   const showYAxis = plane.xMin <= 0 && plane.xMax >= 0
   const svgRef = useRef<SVGSVGElement | null>(null)
-  const drag = useRef<{ x: number; y: number } | null>(null)
-  const [dragging, setDragging] = useState(false)
+  const drag = useRef<{ pointerId: number; mode: 'pan' | 'select'; x: number; y: number; moved: boolean } | null>(null)
+  const [dragging, setDragging] = useState<'pan' | 'select' | null>(null)
 
   // Plane units per rendered pixel (the SVG is scaled to fit its column).
   const unitsPerPixel = () => {
@@ -433,37 +438,64 @@ export function CoordinatePlane({
       event.preventDefault()
       // Shift+wheel arrives as deltaX on macOS, so take the larger component.
       const delta = Math.abs(event.deltaY) >= Math.abs(event.deltaX) ? event.deltaY : event.deltaX
-      const factor = Math.exp(Math.max(-60, Math.min(60, delta)) * 0.003)
+      const factor = Math.exp(Math.max(-60, Math.min(60, delta)) * wheelZoomSensitivity)
       const axis: ZoomAxis = event.shiftKey ? 'x' : event.altKey ? 'y' : zoomAxisRef.current
       zoomRef.current?.(factor, toPlaneRef.current(event.clientX, event.clientY), axis)
     }
     svg.addEventListener('wheel', onWheel, { passive: false })
     return () => svg.removeEventListener('wheel', onWheel)
-  }, [onZoom])
+  }, [onZoom, wheelZoomSensitivity])
 
-  const pointerHandlers = onPan
+  const finishDrag = (event: React.PointerEvent<SVGSVGElement>) => {
+    const gesture = drag.current
+    if (gesture?.pointerId !== event.pointerId) return
+    drag.current = null
+    setDragging(null)
+    return gesture
+  }
+
+  const clickTolerance = 4
+  const pointerHandlers = onPan || onPlotSelect
     ? {
         onPointerDown: (event: React.PointerEvent<SVGSVGElement>) => {
-          if (event.button !== 0) return
-          drag.current = { x: event.clientX, y: event.clientY }
+          if (event.button !== 0 || drag.current) return
+          const point = toPlane(event.clientX, event.clientY)
+          const onHandle = event.target instanceof Element && event.target.closest('[data-plot-select-handle]') !== null
+          const mode = onPlotSelect && (!onPan || onHandle) ? 'select' : 'pan'
+          if (mode === 'select' && !inPlane(plane, point)) return
           event.currentTarget.setPointerCapture(event.pointerId)
-          setDragging(true)
+          drag.current = { pointerId: event.pointerId, mode, x: event.clientX, y: event.clientY, moved: false }
+          setDragging(mode)
+          if (!onPan) onPlotSelect?.(point)
         },
         onPointerMove: (event: React.PointerEvent<SVGSVGElement>) => {
-          if (!drag.current) return
+          const gesture = drag.current
+          if (gesture?.pointerId !== event.pointerId) return
+          if (gesture.mode === 'select') {
+            const point = toPlane(event.clientX, event.clientY)
+            onPlotSelect?.({
+              x: clamp(point.x, plane.xMin, plane.xMax),
+              y: clamp(point.y, plane.yMin, plane.yMax),
+            })
+            return
+          }
+
+          const dx = event.clientX - gesture.x
+          const dy = event.clientY - gesture.y
+          if (onPlotSelect && !gesture.moved && Math.hypot(dx, dy) < clickTolerance) return
           const upp = unitsPerPixel()
-          onPan(-(event.clientX - drag.current.x) * upp.x, (event.clientY - drag.current.y) * upp.y)
-          drag.current = { x: event.clientX, y: event.clientY }
+          onPan?.(-dx * upp.x, dy * upp.y)
+          drag.current = { ...gesture, x: event.clientX, y: event.clientY, moved: true }
         },
         onPointerUp: (event: React.PointerEvent<SVGSVGElement>) => {
-          drag.current = null
-          event.currentTarget.releasePointerCapture(event.pointerId)
-          setDragging(false)
+          const gesture = finishDrag(event)
+          if (!onPlotSelect || gesture?.mode !== 'pan' || gesture.moved) return
+          if (Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y) >= clickTolerance) return
+          const point = toPlane(event.clientX, event.clientY)
+          if (inPlane(plane, point)) onPlotSelect(point)
         },
-        onPointerCancel: () => {
-          drag.current = null
-          setDragging(false)
-        },
+        onPointerCancel: finishDrag,
+        onLostPointerCapture: finishDrag,
       }
     : {}
 
@@ -472,7 +504,7 @@ export function CoordinatePlane({
       <svg
         ref={svgRef}
         viewBox={`0 0 ${width} ${height}`}
-        className={`xp-graph${onPan ? ' xp-graph--pannable' : ''}${dragging ? ' xp-graph--dragging' : ''}`}
+        className={`xp-graph${onPlotSelect && !onPan ? ' xp-graph--selectable' : ''}${onPan ? ' xp-graph--pannable' : ''}${dragging === 'pan' ? ' xp-graph--dragging' : ''}${dragging === 'select' ? ' xp-graph--selecting' : ''}`}
         role="img"
         aria-labelledby={`${id}-title ${id}-desc`}
         onDoubleClick={onResetView}
