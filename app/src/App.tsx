@@ -1,6 +1,7 @@
 import { lazy, Suspense, type ReactNode } from 'react'
 import { Routes, Route, Link, NavLink, Navigate, useLocation, useParams } from 'react-router-dom'
 import Home from './pages/Home.tsx'
+import LatinApp from './latin/LatinApp'
 import Chem from './pages/Chem.tsx'
 import Econ from './pages/Econ.tsx'
 import Math from './pages/Math.tsx'
@@ -16,6 +17,9 @@ import HtcsLessons from './pages/HtcsLessons.tsx'
 import History from './history/History.tsx'
 import StyleGuide from './admin/StyleGuide.tsx'
 import MobileFullscreen from './pages/MobileFullscreen.tsx'
+import Physics from './pages/Physics.tsx'
+
+const CircuitExplorer = lazy(() => import('./widgets/physics/circuit-explorer/index.tsx'))
 
 // Lazy: keeps the wagmi/RainbowKit/viem bundle out of the main chunk. Only
 // loads when a user opens /code/vyper-framework.
@@ -77,6 +81,7 @@ const PAGE_NAMES: Record<string, string> = {
   '/code': 'Computer Science',
   '/stats': 'Statistics',
   '/chem': 'Chemistry',
+  '/physics': 'Physics',
   '/econ': 'Economics',
   '/history': 'History',
   '/teaching-resources': 'Teaching Resources',
@@ -125,6 +130,7 @@ function TopNav() {
 
 export default function App() {
   const { pathname } = useLocation()
+  if (pathname === '/' || pathname === '/latin' || pathname.startsWith('/latin/')) return <LatinApp />
   const hideChrome = (
     (pathname.startsWith('/code/htcs-lessons/day') || pathname.startsWith('/teaching-resources/lessons/computer-science/day'))
     && pathname.endsWith('-react')
@@ -168,6 +174,9 @@ export default function App() {
         <Route path="stats/overview" element={<Navigate to="/#subject-stats" replace />} />
         <Route path="stats/:widget" element={<WidgetRoute widgets={STATS_WIDGETS} backTo="/stats" />} />
         <Route path="chem" element={<Chem />} />
+        <Route path="physics" element={<Physics />} />
+        <Route path="physics/overview" element={<Navigate to="/#subject-physics" replace />} />
+        <Route path="physics/circuit-explorer" element={lazyRoute(<CircuitExplorer />)} />
         <Route path="chem/overview" element={<Navigate to="/#subject-chem" replace />} />
         <Route path="chem/crystallization" element={<StaticEmbed title="Crystallization Explorer" src="/static/chem/crystallization/crystallization.html" />} />
         <Route path="econ" element={<Econ />} />
