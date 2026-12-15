@@ -81,6 +81,16 @@ export const curveKeys=['demandUpper','demandLower','mrUpper','mrLower','mc','at
 export const curveKeysFor=(structure='oligopoly')=>structure==='oligopoly'?curveKeys:['demand','mr','mc','atc'];
 export const pointCounts=Object.fromEntries([...curveKeys,'demand','mr'].map(k=>[k,k==='atc'?3:2]));
 const XT=.55, YT=5;
+export const axisLabels={dollars:'Price / Cost / Revenue ($)',quantity:'Quantity (Q)',time:'Time (t)'};
+export const axesComplete=axes=>axes?.vertical==='dollars'&&axes?.horizontal==='quantity';
+export function validateAxisLabel(axis,label){
+  if(!['vertical','horizontal'].includes(axis)||!Object.hasOwn(axisLabels,label))return 'Choose a label, then choose an axis.';
+  if(label==='time')return 'This graph compares dollar values with output, not time.';
+  if(axis==='vertical'&&label!=='dollars')return 'The vertical axis measures price, cost and revenue in dollars ($).';
+  if(axis==='horizontal'&&label!=='quantity')return 'The horizontal axis measures output: quantity (Q).';
+  return null;
+}
+
 export const inBounds=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&p[0]>=0&&p[0]<=16&&p[1]>=-30&&p[1]<=110;
 const ordered=points=>[...points].sort((a,b)=>a[0]-b[0]);
 export function fitLine(points){
@@ -108,7 +118,7 @@ function localError(key,points,structure='oligopoly'){
     const {slope}=fitLine(pts);
     if(key==='mc'&&slope<=0)return 'MC should slope upward.';
     if(structure==='pure-competition'&&(key==='demand'||key==='mr')){
-      if(Math.abs(slope)>.3)return 'A price-taking firm’s demand and MR should be horizontal.';
+      if(Math.abs(slope)>.08)return 'A price-taking firm’s demand and MR should be horizontal.';
       if(pts.some(p=>p[1]<=0))return 'Place the market-price line above the quantity axis.';
     }else if(key!=='mc'&&slope>=0)return 'Demand and MR should slope downward.';
     if(key==='demandUpper'&&(pts[1][0]<1||pts[1][0]>15||pts[1][1]<=0))return 'Leave room on both sides of the demand kink.';
@@ -130,10 +140,12 @@ export function validateGraph(curves,complete=false,structure='oligopoly'){
   for(const [dKey,mKey] of structure==='pure-competition'?[]:structure==='oligopoly'?[['demandUpper','mrUpper'],['demandLower','mrLower']]:[['demand','mr']]){
     if(!curves[dKey]||!curves[mKey])continue;
     const d=fitLine(curves[dKey]),mr=fitLine(curves[mKey]);
-    if(Math.abs(mr.intercept-d.intercept)>YT*1.5)return 'MR should share the corresponding demand segment’s price-axis intercept when extended.';
+    if(Math.abs(mr.intercept-d.intercept)>1.5)return 'MR should share the corresponding demand segment’s price-axis intercept when extended.';
     const ratio=Math.abs(mr.slope/d.slope);
-    if(ratio<1.55)return 'MR is too flat relative to demand. Make it about twice as steep.';
-    if(ratio>2.45)return 'MR is too steep relative to demand. Aim for about twice demand’s slope.';
+    if(ratio<1.92)return 'MR is too flat relative to demand. It must share the price intercept and be twice as steep.';
+    if(ratio>2.08)return 'MR is too steep relative to demand. It must share the price intercept and be twice as steep.';
+    const demandIntercept=-d.intercept/d.slope,mrIntercept=-mr.intercept/mr.slope;
+    if(Math.abs(mrIntercept-demandIntercept/2)>Math.max(.12,Math.abs(demandIntercept/2)*.015))return 'MR must reach the quantity axis halfway between the origin and demand’s intercept.';
     const kink=du?.right[0]??dl?.left[0];
     if(kink!==undefined){
       if(mKey==='mrUpper'&&mr.right[0]>kink+XT)return 'Keep upper MR to the left of the demand kink.';
@@ -143,7 +155,7 @@ export function validateGraph(curves,complete=false,structure='oligopoly'){
   }
   if(structure==='pure-competition'&&curves.demand&&curves.mr){
     const d=fitLine(curves.demand),mr=fitLine(curves.mr);
-    if([0,16].some(q=>Math.abs(d.value(q)-mr.value(q))>YT))return 'Demand and MR should overlap at the same market price.';
+    if([0,16].some(q=>Math.abs(d.value(q)-mr.value(q))>1.5))return 'Demand and MR should overlap at the same market price.';
   }
   const mc=curves.mc&&fitLine(curves.mc);
   if(mc&&curves.atc){
@@ -165,6 +177,20 @@ export function validateGraph(curves,complete=false,structure='oligopoly'){
 export function validateCurve(key,points,curves={},structure='oligopoly'){
   return localError(key,points,structure)||validateGraph({...curves,[key]:points},false,structure);
 }
+// Align only an already-correct sketch to exact economic relationships; no fixed target positions.
+export function alignGraph(curves,structure='oligopoly'){
+  const result=Object.fromEntries(Object.entries(curves).map(([key,points])=>[key,points.map(point=>[...point])]));
+  if(structure==='pure-competition'){
+    if(result.demand){const price=result.demand.reduce((sum,p)=>sum+p[1],0)/2;result.demand=result.demand.map(([q])=>[q,price]);}
+    if(result.mr&&result.demand){const price=result.demand[0][1];result.mr=result.mr.map(([q])=>[q,price]);}
+    return result;
+  }
+  const pairs=structure==='oligopoly'?[['demandUpper','mrUpper'],['demandLower','mrLower']]:[['demand','mr']];
+  for(const [dKey,mKey] of pairs)if(result[dKey]&&result[mKey]){
+    const d=fitLine(result[dKey]);result[mKey]=result[mKey].map(([q])=>[q,d.intercept+2*d.slope*q]);
+  }
+  return result;
+}
 export function graphGeometry(curves,structure='oligopoly'){
   const lines=Object.fromEntries(curveKeysFor(structure).filter(k=>k!=='atc'&&curves[k]).map(k=>[k,fitLine(curves[k])]));
   const atc=curves.atc?fitATC(curves.atc):null;
@@ -185,22 +211,43 @@ export function validateShade(points,curves,structure='oligopoly'){
   const xs=points.map(p=>p[0]).sort((a,b)=>a-b),ys=points.map(p=>p[1]).sort((a,b)=>a-b);
   return Math.abs(xs[0])<=XT&&Math.abs(xs[1]-g.quantity)<=XT&&Math.abs(ys[0]-Math.min(g.cost,g.price))<=YT&&Math.abs(ys[1]-Math.max(g.cost,g.price))<=YT;
 }
-export function blankCase(){return {stage:0,choice:null,curves:{},output:null,price:null,shade:null,solved:false};}
+export function blankCase(){return {stage:0,choice:null,axes:{vertical:null,horizontal:null},curves:{},output:null,price:null,shade:null,solved:false};}
 export function parseProgress(raw){
-  const empty=()=>({version:3,current:null,cases:{}});
+  const empty=()=>({version:4,current:null,cases:{}});
   try{
-    const data=JSON.parse(raw);if(![2,3].includes(data?.version))return empty();
-    const result=empty();if(companies.some(c=>c.id===data.current))result.current=data.current;
+    const data=JSON.parse(raw);if(![2,3,4].includes(data?.version))return empty();
+    const legacy=data.version<4,result=empty();if(companies.some(c=>c.id===data.current))result.current=data.current;
     for(const company of companies){
       const old=data.cases?.[company.id];if(!old||!Number.isInteger(old.stage)||old.stage<0||old.stage>4)continue;
-      const next=blankCase();if(old.choice===company.structure)next.choice=old.choice;
-      for(const key of curveKeysFor(company.structure))if(old.curves?.[key]&&!validateCurve(key,old.curves[key],next.curves,company.structure))next.curves[key]=old.curves[key];
-      const g=graphGeometry(next.curves,company.structure);
-      if(validatePoint(g.output,old.output))next.output=old.output;
-      if(validatePoint(g.pricePoint,old.price))next.price=old.price;
+      const next=blankCase(),structure=company.structure,keys=curveKeysFor(structure);
+      if(old.choice===structure)next.choice=old.choice;
+      if(legacy&&old.stage>0)next.axes={vertical:'dollars',horizontal:'quantity'};
+      else for(const axis of ['vertical','horizontal'])if(!validateAxisLabel(axis,old.axes?.[axis]))next.axes[axis]=old.axes[axis];
+      for(const key of keys){
+        let points=old.curves?.[key];
+        if(!Array.isArray(points)||points.length!==pointCounts[key]||!points.every(inBounds))continue;
+        // Older versions used wider tolerances. Preserve work that met those rules, aligning its MR to demand.
+        if(legacy){
+          if(structure==='pure-competition'&&key==='demand'&&Math.abs(fitLine(points).slope)<=.3)points=alignGraph({demand:points},structure).demand;
+          if(key==='mr'||key==='mrUpper'||key==='mrLower'){
+            const demand=next.curves[key==='mrUpper'?'demandUpper':key==='mrLower'?'demandLower':'demand'];
+            if(demand){
+              const d=fitLine(demand),mr=fitLine(points);
+              const compatible=structure==='pure-competition'?Math.abs(mr.slope)<=.3&&[0,16].every(q=>Math.abs(d.value(q)-mr.value(q))<=YT):Math.abs(mr.intercept-d.intercept)<=YT*1.5&&Math.abs(mr.slope/d.slope)>=1.55&&Math.abs(mr.slope/d.slope)<=2.45;
+              if(compatible)points=alignGraph({...next.curves,[key]:points},structure)[key];
+            }
+          }
+        }
+        if(!validateCurve(key,points,next.curves,structure))next.curves=alignGraph({...next.curves,[key]:points},structure);
+      }
+      const g=graphGeometry(next.curves,structure);
+      let oldGeometry=g,oldCurves=next.curves;
+      if(legacy&&keys.every(key=>Array.isArray(old.curves?.[key])&&old.curves[key].length===pointCounts[key]&&old.curves[key].every(inBounds))){oldCurves=old.curves;oldGeometry=graphGeometry(oldCurves,structure);}
+      if(validatePoint(oldGeometry.output,old.output)&&g.output)next.output=legacy?g.output:old.output;
+      if(validatePoint(oldGeometry.pricePoint,old.price)&&g.pricePoint)next.price=legacy?g.pricePoint:old.price;
       if(old.shade===true&&g.outcome==='normal')next.shade=true;
-      else if(validateShade(old.shade,next.curves,company.structure))next.shade=old.shade;
-      const max=!next.choice?0:curveKeysFor(company.structure).some(k=>!next.curves[k])?1:!next.output||!next.price?2:!next.shade?3:4;
+      else if(validateShade(old.shade,oldCurves,structure))next.shade=legacy?(g.outcome==='normal'?true:[[0,g.cost],g.pricePoint]):old.shade;
+      const max=!next.choice?0:!axesComplete(next.axes)||keys.some(k=>!next.curves[k])?1:!next.output||!next.price?2:!next.shade?3:4;
       next.stage=Math.min(old.stage,max);next.solved=next.stage===4;result.cases[company.id]=next;
     }
     return result;

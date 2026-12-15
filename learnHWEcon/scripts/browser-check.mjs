@@ -91,6 +91,22 @@ try{
     await page.locator(`[data-choice="${choice.id}"]`).click();assert.match(await page.locator('#feedback').innerText(),/correct market structure/);
    }
    await page.locator(`[data-choice="${c.structure}"]`).click();
+   assert.equal(await page.locator('[data-tool]').count(),0);
+   assert.ok(await page.getByText('Label your axes',{exact:true}).isVisible());
+   if(index===0){
+    await tap(8,40);assert.match(await page.locator('#feedback').innerText(),/Label both axes/);
+    await page.locator('[data-axis-label="quantity"]').click();await page.locator('.axis-place-button[data-place-axis="vertical"]').click();assert.match(await page.locator('#feedback').innerText(),/vertical.*dollars/);
+    await page.locator('[data-axis-label="dollars"]').click();await page.locator('.axis-place-button[data-place-axis="horizontal"]').click();assert.match(await page.locator('#feedback').innerText(),/horizontal.*quantity/);
+    await page.locator('[data-axis-label="time"]').click();await page.locator('.axis-place-button[data-place-axis="vertical"]').click();assert.match(await page.locator('#feedback').innerText(),/not time/);
+   }
+   await page.locator('[data-axis-label="dollars"]').click();
+   if(index===0&&!mobile){const axis=page.locator('.axis-drop-target[data-place-axis="vertical"]');await axis.focus();await page.keyboard.press('Enter');}
+   else await page.locator('.axis-place-button[data-place-axis="vertical"]').click();
+   await page.reload();assert.equal((await saved()).cases[c.id].axes.vertical,'dollars');assert.equal(await page.locator('[data-tool]').count(),0);
+   await page.locator('[data-axis-label="quantity"]').click();await page.locator('.axis-place-button[data-place-axis="horizontal"]').click();
+   assert.equal((await saved()).cases[c.id].axes.horizontal,'quantity');
+   assert.match(await page.locator('#graph .placed-axis[data-axis="vertical"]').textContent(),/\$/);
+   assert.match(await page.locator('#graph .placed-axis[data-axis="horizontal"]').textContent(),/Q/);
    assert.equal(await page.locator('input, select, table').count(),0);assert.equal(await page.locator('[data-tool]').count(),4);
    assert.equal(await page.locator('[data-segment]').count(),c.structure==='oligopoly'?2:0);
    const curves=c.id==='chs'?normal:sketches[c.structure],keys=curveKeysFor(c.structure);
@@ -120,6 +136,14 @@ try{
     if(key===keys[0]){await page.reload();assert.ok((await saved()).cases[c.id].curves[key]);}
    }
    const s=(await saved()).cases[c.id],g=graphGeometry(s.curves,c.structure);assert.equal(validateGraph(s.curves,true,c.structure),null);
+   if(c.structure!=='pure-competition'){
+    for(const [dKey,mKey] of c.structure==='oligopoly'?[['demandUpper','mrUpper'],['demandLower','mrLower']]:[['demand','mr']]){
+     const line=points=>{const [a,b]=[...points].sort((p,q)=>p[0]-q[0]);const slope=(b[1]-a[1])/(b[0]-a[0]);return{a:a[1]-slope*a[0],b:slope};};
+     const d=line(s.curves[dKey]),mr=line(s.curves[mKey]);assert.ok(Math.abs(mr.a-d.a)<1e-8);assert.ok(Math.abs(mr.b-2*d.b)<1e-8);
+     assert.ok(Math.abs(-mr.a/mr.b-(-d.a/d.b)/2)<1e-8);
+    }
+   }
+
    assert.match(await page.locator('#feedback').innerText(),/Curves complete/);
    await page.reload();await tap(0,0);assert.match(await page.locator('#feedback').innerText(),/Try again/);
    await tap(...g.output);await tap(...g.pricePoint);
@@ -145,7 +169,7 @@ try{
   assert.equal(Object.values((await saved()).cases).filter(c=>c.solved).length,7);
   await page.evaluate(()=>localStorage.setItem('learnhw-market-structures-v2','broken'));await page.reload();assert.ok(await page.getByText('What’s the story behind the market?').isVisible());
   assert.deepEqual(errors,[]);await context.close();
-  console.log(`PASS: all eight cases on ${mobile?'phone':'desktop'}; prominent learning entry, animated price changes, clickable graph explanations, learning/practice navigation, preserved drawing, diagnosis, correct graph model, wrong answers, persistence, unnumbered axes, removed slogans, and isolated reset.`);
+  console.log(`PASS: all eight cases on ${mobile?'phone':'desktop'}; prominent learning entry, animated price changes, clickable graph explanations, learning/practice navigation, preserved drawing, required axis labels, exact MR midpoint alignment, diagnosis, correct graph model, wrong answers, persistence, unnumbered axes, removed slogans, and isolated reset.`);
  }
  const reduced=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
  const reducedPage=await reduced.newPage();

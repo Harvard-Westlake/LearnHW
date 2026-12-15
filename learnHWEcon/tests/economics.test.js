@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {companies,structures,curveKeys,curveKeysFor,diagnosisFeedback,fitLine,fitATC,validateCurve,validateGraph,graphGeometry,validatePoint,validateShade,blankCase,parseProgress} from '../src/economics.js';
+import {companies,structures,curveKeys,curveKeysFor,diagnosisFeedback,axisLabels,axesComplete,validateAxisLabel,alignGraph,fitLine,fitATC,validateCurve,validateGraph,graphGeometry,validatePoint,validateShade,blankCase,parseProgress} from '../src/economics.js';
 const sketches=[
  {demandUpper:[[0,100],[8,76]],demandLower:[[8,76],[12,44]],mrUpper:[[0,100],[8,52]],mrLower:[[8,12],[10,-20]],mc:[[0,20],[12,44]],atc:[[4,47],[8,36],[12,40]]},
  {demandUpper:[[0,90],[6,72]],demandLower:[[6,72],[12,36]],mrUpper:[[0,90],[6,54]],mrLower:[[6,36],[10,-12]],mc:[[0,24],[10,54]],atc:[[2,50],[4,36],[9,48]]},
  {demandUpper:[[0,80],[10,60]],demandLower:[[10,60],[14,36]],mrUpper:[[0,80],[10,40]],mrLower:[[10,0],[12,-24]],mc:[[0,10],[12,34]],atc:[[6,48],[10,30],[14,35]]}
 ];
 const clone=x=>structuredClone(x);
+const correctAxes={vertical:'dollars',horizontal:'quantity'};
 test('eight cases cover each of four market structures twice',()=>{
  assert.equal(companies.length,8);
  for(const structure of structures)assert.equal(companies.filter(c=>c.structure===structure.id).length,2);
@@ -66,15 +67,15 @@ test('the rendered ATC has its minimum at the student’s middle point',()=>{
 });
 test('saved user graphs and earlier saved graphs retain validated progress',()=>{
  for(const curves of sketches){
-  const g=graphGeometry(curves),s={...blankCase(),stage:4,choice:'oligopoly',curves,output:g.output,price:g.kink,shade:[[0,g.cost],[g.quantity,g.price]],solved:true};
-  for(const version of [2,3]){
+  const g=graphGeometry(curves),s={...blankCase(),axes:{...correctAxes},stage:4,choice:'oligopoly',curves,output:g.output,price:g.kink,shade:[[0,g.cost],[g.quantity,g.price]],solved:true};
+  for(const version of [2,3,4]){
    const data={version,current:'coca-cola',cases:{'coca-cola':s}},restored=parseProgress(JSON.stringify(data));
-   assert.deepEqual(restored,{...data,version:3});
+   assert.deepEqual(restored,{...data,version:4});
   }
  }
 });
 test('corrupt state and inconsistent geometry cannot unlock completion',()=>{
- for(const raw of [null,'broken','null','{}','{"version":1}'])assert.deepEqual(parseProgress(raw),{version:3,current:null,cases:{}});
+ for(const raw of [null,'broken','null','{}','{"version":1}'])assert.deepEqual(parseProgress(raw),{version:4,current:null,cases:{}});
  const bad=clone(sketches[0]);bad.mc=[[0,90],[12,110]];
  const restored=parseProgress(JSON.stringify({version:3,current:'coca-cola',cases:{'coca-cola':{...blankCase(),stage:4,choice:'oligopoly',curves:bad,solved:true}}}));
  assert.equal(restored.cases['coca-cola'].stage,1);assert.equal(restored.cases['coca-cola'].solved,false);
@@ -109,8 +110,8 @@ test('USPS clues and feedback stay scoped to ordinary letters',()=>{
 });
 test('each company keeps its own graph and stage across saves',()=>{
  const coke=sketches[0],postal=monopolies[0],cases={};
- for(const [id,c,kind] of [['coca-cola',coke,'oligopoly'],['usps',postal,'monopoly']]){const g=graphGeometry(c,kind);cases[id]={...blankCase(),stage:4,choice:kind,curves:c,output:g.output,price:g.pricePoint,shade:[[0,g.cost],g.pricePoint],solved:true};}
- const saved={version:3,current:'usps',cases};assert.deepEqual(parseProgress(JSON.stringify(saved)),saved);
+ for(const [id,c,kind] of [['coca-cola',coke,'oligopoly'],['usps',postal,'monopoly']]){const g=graphGeometry(c,kind);cases[id]={...blankCase(),axes:{...correctAxes},stage:4,choice:kind,curves:c,output:g.output,price:g.pricePoint,shade:[[0,g.cost],g.pricePoint],solved:true};}
+ const saved={version:4,current:'usps',cases};assert.deepEqual(parseProgress(JSON.stringify(saved)),saved);
 });
 
 const competitive={demand:[[0,60],[14,60]],mr:[[2,60],[12,60]],mc:[[0,20],[12,68]],atc:[[3,58],[6,44],[12,50]]};
@@ -140,9 +141,53 @@ test('every case has its own scoped clues and wrong-answer feedback',()=>{
 test('all eight cases persist independently, including normal profit in pure competition',()=>{
  const cases={};for(const c of companies){
   const curves=c.structure==='oligopoly'?sketches[0]:c.structure==='pure-competition'?competitive:monopolies[0],g=graphGeometry(curves,c.structure);
-  cases[c.id]={...blankCase(),stage:4,choice:c.structure,curves,output:g.output,price:g.pricePoint,shade:[[0,g.cost],g.pricePoint],solved:true};
+  cases[c.id]={...blankCase(),axes:{...correctAxes},stage:4,choice:c.structure,curves,output:g.output,price:g.pricePoint,shade:[[0,g.cost],g.pricePoint],solved:true};
  }
- const data={version:3,current:'starbucks',cases};assert.deepEqual(parseProgress(JSON.stringify(data)),data);
+ const data={version:4,current:'starbucks',cases};assert.deepEqual(parseProgress(JSON.stringify(data)),data);
  const normal=clone(competitive);normal.demand=[[0,44],[14,44]];normal.mr=[[2,44],[12,44]];const g=graphGeometry(normal,'pure-competition');
  assert.equal(validateGraph(normal,true,'pure-competition'),null);assert.equal(g.outcome,'normal');
+});
+
+test('MR must share the intercept and land exactly halfway rather than merely look steeper',()=>{
+ const c=clone(monopolies[0]);
+ c.mr=[[0,100],[10,-8]];assert.match(validateGraph(c,false,'monopoly'),/too flat/);
+ c.mr=[[0,100],[8,-5.6]];assert.match(validateGraph(c,false,'monopoly'),/too steep/);
+ c.mr=[[0,104],[10,-16]];assert.match(validateGraph(c,false,'monopoly'),/price-axis intercept/);
+ c.mr=[[0,101.4],[10,-22.6]];assert.match(validateGraph(c,false,'monopoly'),/halfway/);
+});
+test('close correct sketches are aligned to exact MR geometry without changing demand',()=>{
+ const c=clone(monopolies[0]);c.mr=[[0,100.8],[10,-19.2]];
+ assert.equal(validateGraph(c,false,'monopoly'),null);
+ const aligned=alignGraph(c,'monopoly'),d=fitLine(aligned.demand),mr=fitLine(aligned.mr);
+ assert.deepEqual(aligned.demand,c.demand);assert.equal(mr.intercept,d.intercept);assert.equal(mr.slope,2*d.slope);
+ assert.ok(Math.abs(-mr.intercept/mr.slope-(-d.intercept/d.slope)/2)<1e-10);
+ const oligo=alignGraph(sketches[1],'oligopoly');
+ for(const [dKey,mKey] of [['demandUpper','mrUpper'],['demandLower','mrLower']])assert.equal(fitLine(oligo[mKey]).slope,2*fitLine(oligo[dKey]).slope);
+ const pure=alignGraph(competitive,'pure-competition');assert.equal(fitLine(pure.demand).slope,0);assert.equal(fitLine(pure.mr).slope,0);assert.equal(pure.demand[0][1],pure.mr[0][1]);
+});
+test('axes require dollar values vertically and quantity horizontally',()=>{
+ assert.match(axisLabels.dollars,/\$/);assert.match(axisLabels.quantity,/Q/);
+ assert.equal(validateAxisLabel('vertical','dollars'),null);assert.equal(validateAxisLabel('horizontal','quantity'),null);
+ assert.match(validateAxisLabel('vertical','quantity'),/vertical.*dollars/);
+ assert.match(validateAxisLabel('horizontal','dollars'),/horizontal.*quantity/);
+ assert.match(validateAxisLabel('vertical','time'),/not time/);
+ assert.equal(axesComplete(blankCase().axes),false);assert.equal(axesComplete(correctAxes),true);
+});
+test('unlabeled current-version graphs cannot complete, and partial labels persist',()=>{
+ const curves=monopolies[0],g=graphGeometry(curves,'monopoly');
+ const s={...blankCase(),stage:4,choice:'monopoly',curves,output:g.output,price:g.pricePoint,shade:[[0,g.cost],g.pricePoint],solved:true};
+ let restored=parseProgress(JSON.stringify({version:4,current:'usps',cases:{usps:s}})).cases.usps;
+ assert.equal(restored.stage,1);assert.equal(restored.solved,false);assert.deepEqual(restored.axes,blankCase().axes);
+ s.axes.vertical='dollars';restored=parseProgress(JSON.stringify({version:4,current:'usps',cases:{usps:s}})).cases.usps;
+ assert.deepEqual(restored.axes,{vertical:'dollars',horizontal:null});assert.equal(restored.stage,1);
+});
+test('legacy work retains completion while MR is aligned to the tighter rule',()=>{
+ const curves=clone(monopolies[0]);curves.mr=[[0,100],[10,-8]];const g=graphGeometry(curves,'monopoly');
+ const s={...blankCase(),stage:4,choice:'monopoly',curves,output:g.output,price:g.pricePoint,shade:[[0,g.cost],g.pricePoint],solved:true};
+ const migrated=parseProgress(JSON.stringify({version:3,current:'usps',cases:{usps:s}})).cases.usps;
+ assert.equal(migrated.solved,true);assert.deepEqual(migrated.axes,correctAxes);
+ assert.equal(fitLine(migrated.curves.mr).slope,2*fitLine(migrated.curves.demand).slope);
+ assert.deepEqual(migrated.output,graphGeometry(migrated.curves,'monopoly').output);
+ const current=parseProgress(JSON.stringify({version:4,current:'usps',cases:{usps:{...s,axes:correctAxes}}})).cases.usps;
+ assert.equal(current.solved,false);assert.equal(current.curves.mr,undefined);
 });

@@ -21,10 +21,12 @@ Every lesson has an unnumbered example graph. Curves have generous click targets
 
 The full-width diagnosis screen offers pure competition, monopolistic competition, monopoly, and oligopoly. Correctly diagnosing a company opens a qualitative drawing canvas. Choose a colored D, MR, MC, or ATC tool and tap points. There are no axis numbers, coordinate forms, target dots, coordinate tables, or numerical results. Axes and equilibrium markers use symbolic labels. The optional field guide holds background explanations.
 
+Before drawing, students must choose and place the axis labels: **Price / Cost / Revenue ($)** vertically and **Quantity (Q)** horizontally. Swapped labels and time labels receive specific feedback. Students can place labels using the large axis buttons or the graph itself, including keyboard controls. Curves remain locked until both labels are correct; the choices persist per company. The axes remain unnumbered.
+
 Validation evaluates the student's drawing, not a reference graph:
 
 - Pure competition uses horizontal, coincident D = MR. Monopolistic competition and monopoly use continuous downward-sloping D and MR. Oligopoly uses kinked demand and an MR gap.
-- With downward-sloping linear demand, each MR segment shares its corresponding extended demand segment's price intercept and is approximately twice as steep. Thus the straight-line MR quantity intercept is halfway to demand's intercept where applicable. MR is below demand; in the oligopoly case it has a downward gap at the kink.
+- With downward-sloping linear demand, each MR segment shares its corresponding extended demand segment's price intercept and must be twice as steep within a small drawing tolerance. Accepted MR is aligned exactly to the student's demand intercept and double slope, so its extrapolated quantity intercept is precisely halfway to demand's. Price-taking D and MR are aligned to the same horizontal price line. Thus the straight-line MR quantity intercept is halfway to demand's intercept where applicable. MR is below demand; in the oligopoly case it has a downward gap at the kink.
 - MC slopes upward and crosses U-shaped ATC at its minimum. In the oligopoly exercise it passes through the MR gap; in the other three structures output is selected where MR = MC. The monopolistic-competition cases use a short-run model, so long-run tangency is not required.
 - Output and price are marked relative to the student's own curves. Shading spans the student's own price and ATC at output, and runs from the vertical axis to Q*. Profit, loss, and normal profit are supported.
 
@@ -34,7 +36,7 @@ Coca-Cola uses the kinked-demand model of oligopoly, assuming rivals match price
 
 USPS is a familiar legal-monopoly example only within the specified ordinary-letter market. Its exercise uses the standard single-price profit-maximizing monopoly model as a classroom simplification; actual USPS pricing is regulated and it is publicly operated. The case paragraph hints through mailboxes, the postal network, and federal entry restrictions. Source: [OpenStax: Monopoly and postal services](https://openstax.org/books/principles-microeconomics-3e/pages/9-1-how-monopolies-form-barriers-to-entry).
 
-Validated curves, current stage, and solved cases persist in browser storage. Earlier saved graphs migrate to the qualitative model where their relationships remain valid. Restarting requires confirmation. Corrupt data recovers safely. `PLAN.md` is not edited or included in implementation commits.
+Validated curves, current stage, and solved cases persist in browser storage. Earlier saved graphs migrate to the current model. Previously automatic axis labels are retained for those older graphs, and MR that met the previous looser rules is aligned to demand while preserving valid completed work. New saved cases must include the required student-selected axis labels. Restarting requires confirmation. Corrupt data recovers safely. `PLAN.md` is not edited or included in implementation commits.
 
 The styling uses LearnHW's Source Sans font, red and gold accents, warm gray background, and square buttons. Keyboard users can focus the canvas, move with arrows, and place points with Enter; Escape clears pending points.
 
@@ -55,3 +57,5 @@ Case background sources:
 The browser check completes all eight cases on desktop and phone layouts and checks each company’s diagnosis feedback, drawing tools, geometry, shading, saved stage, and reset isolation. It also verifies removal of the two requested slogans.
 
 Learning checks cover visible entry points, all price controls, actual walking animations, customer destinations, rival price matching, reset, clickable and keyboard-selectable graph curves, brief MR calculations, reduced-motion behavior, phone layout, and preserving a partially drawn curve when changing views.
+
+Precision checks cover MR intercept and midpoint errors that passed the previous broad tolerance, exact alignment of accepted sketches, swapped/missing axis labels, per-company label persistence, and migration of earlier saved work.

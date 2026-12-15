@@ -481,3 +481,26 @@ footer{margin:0 16px;gap:16px;font-size:9px}
   .path-option.is-current { padding: 8px; }
   .path-option strong { font-size: 13px; }
 }
+
+.axis-labeling { padding: 15px; background: #f6f5f1; }
+#axis-instruction { font-weight: 600; font-size: 14px; margin: 0 0 13px; }
+.axis-label-options { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 13px; }
+.axis-label-option { min-height: 44px; padding: 9px 12px; border: 1px solid #d7d1c6; background: white; color: #333; font-size: 12px; }
+.axis-label-option.is-selected { color: var(--red); border: 2px solid var(--red); padding: 8px 11px; background: #fff8f8; }
+.axis-placement { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.axis-place-button { padding: 12px; min-height: 76px; border: 1px dashed #a9a293; background: white; text-align: left; }
+.axis-place-button > span { display: block; color: #666; font-size: 11px; margin-bottom: 6px; }
+.axis-place-button > strong { font-weight: 600; font-size: 12px; }
+.axis-place-button.is-complete { border-style: solid; border-color: #a9b57f; color: #4f611d; background: #f5f7ed; }
+.axis-drop-target { cursor: pointer; }
+.axis-drop-target rect { fill: #f7f4eb; stroke: #aba392; stroke-dasharray: 5 3; }
+.axis-drop-target:focus-visible rect { stroke: var(--red); stroke-width: 2px; }
+.axis-drop-target:focus { outline: none; }
+.mr-precision-note { margin: 12px 0 0; font-size: 12px; line-height: 1.5; color: #555; }
+@media (max-width: 760px) {
+  .axis-labeling { padding: 12px; }
+  .axis-label-option { font-size: 11px; padding-inline: 9px; }
+  .axis-label-option.is-selected { padding-inline: 8px; }
+  .axis-place-button { padding: 10px; }
+  .axis-place-button > strong { font-size: 11px; }
+}

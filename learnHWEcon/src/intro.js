@@ -61,7 +61,7 @@ function exampleGraph(model,selected){
     const domain=key==='demandUpper'||key==='mrUpper'?[0,kink]:key==='demandLower'||key==='mrLower'?[kink,16]:[0,16];
     return domain.map(q=>[X(q),Y(line.value(q))]);
   };
-  let svg='<svg id="lesson-graph" viewBox="0 0 640 445" role="group" aria-labelledby="lesson-graph-title"><title id="lesson-graph-title">Clickable example firm graph. Select a curve to explain its shape.</title><defs><clipPath id="lesson-plot"><rect x="62" y="44" width="528" height="364"/></clipPath></defs><path class="axis" d="M62 40V408M62 330H598"/><text class="axis-title" x="62" y="24">Price / Cost / Revenue</text><text class="axis-title" x="560" y="435">Quantity</text>';
+  let svg='<svg id="lesson-graph" viewBox="0 0 640 445" role="group" aria-labelledby="lesson-graph-title"><title id="lesson-graph-title">Clickable example firm graph. Select a curve to explain its shape.</title><defs><clipPath id="lesson-plot"><rect x="62" y="44" width="528" height="364"/></clipPath></defs><path class="axis" d="M62 40V408M62 330H598"/><text class="axis-title" x="62" y="24">Price / Cost / Revenue ($)</text><text class="axis-title" x="560" y="435">Quantity (Q)</text>';
   for(const key of visibleLines){
     const parts=key==='demand'&&model==='oligopoly'?['demandUpper','demandLower']:key==='mr'&&model==='oligopoly'?['mrUpper','mrLower']:[key];
     const paths=parts.map(part=>pathFor(part).map(([x,y],i)=>`${i?'L':'M'}${x} ${y}`).join(' '));
