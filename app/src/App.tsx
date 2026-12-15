@@ -1,6 +1,7 @@
 import { lazy, Suspense, type ReactNode } from 'react'
 import { Routes, Route, Link, NavLink, Navigate, useLocation, useParams } from 'react-router-dom'
 import Home from './pages/Home.tsx'
+import LatinApp from './latin/LatinApp'
 import Chem from './pages/Chem.tsx'
 import Econ from './pages/Econ.tsx'
 import Math from './pages/Math.tsx'
@@ -129,6 +130,7 @@ function TopNav() {
 
 export default function App() {
   const { pathname } = useLocation()
+  if (pathname === '/' || pathname === '/latin' || pathname.startsWith('/latin/')) return <LatinApp />
   const hideChrome = (
     (pathname.startsWith('/code/htcs-lessons/day') || pathname.startsWith('/teaching-resources/lessons/computer-science/day'))
     && pathname.endsWith('-react')

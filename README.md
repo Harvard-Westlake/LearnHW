@@ -1,19 +1,51 @@
-# ClassResources
-Classroom resources and widgets for Harvard Westlake
+# LearnHW Latin Scansion
 
-Circuit Explorer is available at `/physics/circuit-explorer`, linked from the Physics subject page. It uses the existing admin style guide and runs entirely in the browser.
+A Latin poetry practice website built with React, TypeScript, and Vite for Firebase project **learnhwcircuits**. The homepage and `/latin` open the new workbench; `/admin` retains the existing Harvard–Westlake style guide.
 
-Drag to draw straight wire segments on the fixed board; simple clicks select without drawing. Place 0–100 Ω resistors anywhere, or drop them onto a wire to insert them. Empty-space placement adds no wires or current. Click a resistor or wire to expose its Delete button above the board; wires have wide, scale-independent hitboxes, and Delete/Backspace works for a selected wire across the page outside text-editing fields, and off-board resistor dragging remains available. Red terminal rings identify open connections; an amber dashed path identifies an actual short circuit. Voltage controls sit directly below custom resistance in the left controls; Reset sits to the right of the diagram. Keyboard users can Tab through components, press Enter to choose wire endpoints, use arrows and Enter for placement, and press Escape to cancel.
+The workbench includes 34 passages across 12 forms, manual syllable and division annotation, scansion checking, sequential hints, meter identification, a downloadable poem library, and a two-part How-To guide. Progress is saved in this browser without requiring an account. Wrong guesses stay on the same passage. Answers revealed by name do not earn points.
 
-Build and deploy this checkout to Firebase project `learnhwcircuits`:
+## Run locally
 
 ```sh
 cd app
 npm ci
-npm test -- src/widgets/physics/circuit-explorer
+npm run dev
+```
+
+Open the URL printed by Vite (normally `http://127.0.0.1:5180`).
+
+## Check and build
+
+```sh
+cd app
+npm test
+npx eslint src/latin src/App.tsx
 npm run build
-cd ..
+```
+
+The build writes Firebase-ready files into `public/`, alongside the existing static resources. Those generated files are ignored by Git, so build this checkout before deploying.
+
+## Deploy
+
+From the repository root, with the Firebase CLI installed and signed in:
+
+```sh
 firebase deploy --only hosting --project learnhwcircuits
 ```
 
-The build writes to `public/` alongside the existing static widgets. Firebase rewrites support direct links to the Physics page and Circuit Explorer.
+The configured Hosting site is `learnhwcircuits` (`https://learnhwcircuits.web.app`).
+
+## Maintain the poetry library
+
+The requirements are in `PLAN.md`. The website's source is in `app/src/latin/`:
+
+- `corpus.ts`: explicit, passage-specific syllables, scansion keys, accepted variants, and source metadata.
+- `model.ts`: grading, hint order, and score rules.
+- `meters.ts`: meter definitions and the division conventions used for grading.
+- `Guide.tsx`: scansion rules and meter reference.
+- `LatinApp.tsx` and `latin.css`: practice, library, and accessible controls.
+- `SOURCES.md`: provenance and editorial notes.
+
+Scansion is checked against the encoded keys, not inferred from spelling. For a new passage, verify the text against an identified edition, review its quantities and metrical divisions, document any valid alternatives, and add a regression test when it introduces a new edge case. `verse()` checks syllable/key lengths and builds the boundary positions. Wrap an entire elided syllable in brackets in the transcript. Use `X` for anceps, and `|` between the teaching units documented in the guide. Additional accepted readings belong in the line's `solutions` array.
+
+There is no runtime dependence on scraping external text sources. Text downloads contain the displayed excerpt, source, edition, and attribution; the source links lead to the complete works. Reference-only forms remain outside scored play until suitable annotated passages are added.
