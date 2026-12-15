@@ -63,3 +63,5 @@ Precision checks cover MR intercept and midpoint errors that passed the previous
 ## Publishing
 
 Run `npm run build` to prepare the public files in `dist/`. The build includes only HTML, CSS, and browser modules; plans, tests, and local files are excluded. The Sites project is recorded in `.openai/hosting.json`. Publishing uses an isolated, ignored checkout in `.site-publish/`; development commits stay on `feature-branch`.
+
+The root URL opens a choice between Practice (the primary activity) and Review / Learn. Direct links to `#practice` and `#learn` open those destinations immediately.

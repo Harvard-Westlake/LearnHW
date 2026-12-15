@@ -514,3 +514,33 @@ footer{margin:0 16px;gap:16px;font-size:9px}
 .reading-steps strong { margin-bottom: 6px; }
 .model-context { font-size: 14px; line-height: 1.5; margin: 18px 0 0; color: var(--muted, #625e56); }
 @media (max-width: 760px) { .reading-steps { grid-template-columns: 1fr; gap: 16px; } .reading-graph { padding: 20px 16px; } }
+
+/* A deliberate first choice, with practice as the primary activity. */
+.path-kicker, .path-cta { display: none; }
+.path-option strong { font-size: 20px; }
+.path-option small { font-size: 14px; }
+.start-screen { padding: 24px 0 48px; }
+.start-screen h2 { font-size: clamp(28px, 3vw, 40px); line-height: 1.2; max-width: 800px; margin: 0 0 14px; }
+.start-screen > p:not(.eyebrow) { font-size: 18px; margin: 0 0 28px; }
+.start-screen .learning-path { position: static; margin: 0; padding: 0; gap: 24px; }
+.start-screen .path-option { min-height: 260px; padding: 32px; border: 2px solid var(--red); align-items: stretch; }
+.start-screen .path-option > span { display: flex; flex-direction: column; align-items: flex-start; width: 100%; }
+.start-screen .path-option strong { font-size: 36px; margin: 10px 0; }
+.start-screen .path-option small { font-size: 18px; max-width: 380px; margin: 0 0 24px; }
+.start-screen .path-kicker { display: block; font-size: 14px; font-weight: 700; letter-spacing: .6px; }
+.start-screen .path-cta { display: block; font-size: 16px; font-weight: 700; margin-top: auto; padding: 9px 16px; background: var(--red); color: white; }
+.start-screen .practice-option { background: var(--red); color: white; }
+.start-screen .practice-option small { color: white; }
+.start-screen .practice-option .path-cta { background: white; color: var(--red); }
+.start-screen .path-option:hover { box-shadow: 0 4px 0 #eda300; }
+.start-screen .path-option:focus-visible { outline: 3px solid var(--gold); outline-offset: 4px; }
+@media (max-width: 760px) {
+  .start-screen { padding: 12px 0 28px; }
+  .start-screen > p:not(.eyebrow) { font-size: 16px; margin-bottom: 20px; }
+  .start-screen .learning-path { grid-template-columns: 1fr; gap: 16px; }
+  .start-screen .path-option { min-height: 190px; padding: 22px; }
+  .start-screen .path-option strong { font-size: 30px; }
+  .start-screen .path-option small { font-size: 16px; margin-bottom: 18px; }
+  .path-option strong { font-size: 18px; }
+  .path-option small { font-size: 14px; }
+}

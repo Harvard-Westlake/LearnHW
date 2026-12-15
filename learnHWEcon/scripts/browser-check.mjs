@@ -25,6 +25,15 @@ try{
    if(['demandUpper','demandLower','mrUpper','mrLower'].includes(key))await page.locator(`[data-segment="${key}"]`).click();
   };
   await page.goto('http://127.0.0.1:5173');
+  assert.ok(await page.getByRole('heading',{name:'Do you want to review, learn, or practice?'}).isVisible());
+  assert.equal(await page.locator('.model-introduction').count(),0);
+  assert.equal(await page.locator('.start-screen [data-view]').first().getAttribute('data-view'),'practice');
+  const startCard=await page.locator('.start-screen [data-view="practice"]').boundingBox();assert.ok(startCard.height>=190);
+  await page.screenshot({path:`/tmp/market-start-${mobile?'phone':'desktop'}.png`,fullPage:true});
+  await page.getByRole('button',{name:'Practice with companies',exact:true}).click();
+  assert.ok(await page.getByRole('heading',{name:'Choose a company',exact:true}).isVisible());
+  assert.equal(await page.locator('.start-screen').count(),0);
+  await page.getByRole('button',{name:'Learn the four models',exact:true}).click();
   assert.ok(await page.getByText('Learn the four market structures',{exact:true}).isVisible());
   assert.equal(await page.locator('.learning-path [data-view]').count(),2);
   assert.equal(await page.locator('.intro-card').count(),1);
@@ -180,6 +189,8 @@ try{
  const reducedPage=await reduced.newPage();
  await reducedPage.addInitScript(()=>localStorage.setItem('learnhw-market-intro-seen-v1','true'));
  await reducedPage.goto('http://127.0.0.1:5173');
+ assert.ok(await reducedPage.locator('.start-screen').isVisible());
+ await reducedPage.getByRole('button',{name:'Learn the four models',exact:true}).click();
  assert.ok(await reducedPage.locator('.model-introduction').isVisible());
  await reducedPage.getByRole('button',{name:'Increase price',exact:true}).click();
  assert.equal(await reducedPage.locator('.is-walking').count(),0);
