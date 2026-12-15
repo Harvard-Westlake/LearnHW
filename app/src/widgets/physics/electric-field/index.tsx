@@ -1,75 +1,13 @@
+import { useReducer, useState } from 'react'
+import Controls from './Controls'
+import { createExploration, explorationReducer, MODEL_LABELS } from './exploration'
 import { Tex } from '../../../components/tex'
 import FieldGraph from './FieldGraph'
 import Teaching from './Teaching'
+import Results from './Results'
+import type { GraphAxes } from './graph'
+import type { ExplorationAction } from './exploration'
 import './styles.css'
-
-function Controls() {
-  return (
-    <section className="panel controls" aria-labelledby="ef-controls-heading">
-      <div className="panel-head">
-        <h2 id="ef-controls-heading" data-step="1">Set up</h2>
-      </div>
-      <fieldset disabled>
-        <legend className="sr-only">Example distribution controls</legend>
-        <div className="field">
-          <label htmlFor="ef-model">Charge distribution</label>
-          <select id="ef-model">
-            <option>Solid sphere</option>
-            <option>Thin spherical shell</option>
-            <option>Infinite solid cylinder</option>
-            <option>Infinite slab</option>
-          </select>
-        </div>
-
-        <div className="field">
-          <label htmlFor="ef-charge">Total sphere charge, Q</label>
-          <div className="value-unit">
-            <input id="ef-charge" type="number" defaultValue="1" step="0.1" />
-            <span>nC</span>
-          </div>
-          <input type="range" min="-10" max="10" step="0.1" defaultValue="1" aria-label="Total sphere charge slider" />
-          <small>Uniformly distributed throughout the sphere.</small>
-        </div>
-        <div className="field">
-          <label htmlFor="ef-radius">Object radius, R</label>
-          <div className="value-unit">
-            <input id="ef-radius" type="number" min="0.1" max="5" step="0.1" defaultValue="1" />
-            <span>m</span>
-          </div>
-          <input type="range" min="0.1" max="5" step="0.1" defaultValue="1" aria-label="Object radius slider" />
-          <small>Resizing keeps total charge Q fixed.</small>
-        </div>
-        <div className="field">
-          <label htmlFor="ef-distance">Observation distance, r</label>
-          <div className="value-unit">
-            <input id="ef-distance" type="number" min="0" max="15" step="0.1" defaultValue="1.5" />
-            <span>m</span>
-          </div>
-          <input type="range" min="0" max="15" step="0.1" defaultValue="1.5" aria-label="Observation distance slider" />
-          <small>Measured from the center.</small>
-        </div>
-      </fieldset>
-      <details>
-        <summary>View settings</summary>
-        <fieldset disabled>
-          <legend className="sr-only">Example view settings</legend>
-          <label className="check">
-            <input type="checkbox" defaultChecked />Electric field arrows</label>
-          <label className="check">
-            <input type="checkbox" defaultChecked />Gaussian surface</label>
-          <label className="check">
-            <input type="checkbox" defaultChecked />Charge signs (+ / −)</label>
-          <label className="check">
-            <input type="checkbox" />Cutaway</label>
-        </fieldset>
-      </details>
-      <div className="actions">
-        <button className="primary" disabled>Reset all</button>
-        <button disabled>Reset view</button>
-      </div>
-    </section>
-  )
-}
 
 function GaussLaw() {
   return (
@@ -83,37 +21,15 @@ function GaussLaw() {
   )
 }
 
-// Readouts mirror the approved fixed example until live calculations are added.
-function Results() {
-  return (
-    <aside className="results" aria-label="Observation results">
-      <section className="panel results-panel">
-        <div className="panel-head">
-          <h2 data-step="4">At r = 1.5 m</h2>
-        </div>
-        <p className="tag">Outside the charged object</p>
-        <div className="metric">
-          <p className="metric-label">Field magnitude</p>
-          <div className="metric-value">3.994 <small>N/C</small>
-          </div>
-          <p className="direction">Direction: radially outward</p>
-        </div>
-        <div className="metric">
-          <p className="metric-label">Enclosed charge</p>
-          <div className="metric-value">+1.000 <small>nC</small>
-          </div>
-        </div>
-        <div className="metric">
-          <p className="metric-label">Electric flux</p>
-          <div className="metric-value">+112.9 <small>N·m²/C</small>
-          </div>
-        </div>
-      </section>
-    </aside>
-  )
-}
-
 export default function ElectricFieldExplorer() {
+  const [state, reduce] = useReducer(explorationReducer, undefined, createExploration)
+  const [lockedAxes, setLockedAxes] = useState<GraphAxes | null>(null)
+  const dispatch = (action: ExplorationAction) => {
+    if (action.type === 'reset') setLockedAxes(null)
+    reduce(action)
+  }
+  const { model, distance, errors } = state.models[state.selected]
+  const polarity = model.charge.value === 0 ? 'zero charge' : model.charge.value > 0 ? 'positive charge' : 'negative charge'
   return (
     <main className="page ef-page">
       <div className="ef-container">
@@ -127,21 +43,23 @@ export default function ElectricFieldExplorer() {
           </div></header>
         <div className="workspace">
           <GaussLaw />
-          <Controls />
+          <Controls state={state} dispatch={dispatch} />
           <div className="center-stack">
             <section className="panel scene-panel" aria-labelledby="ef-scene-heading">
               <div className="panel-head">
                 <h2 id="ef-scene-heading">Charge &amp; Gaussian surface</h2>
-                <span className="tag">Solid sphere · positive charge</span>
+                <span className="tag">{MODEL_LABELS[state.selected]} · {polarity}</span>
               </div>
               <div className="ef-scene-blank" aria-hidden="true" />
             </section>
-            <FieldGraph />
+            <FieldGraph model={model} distance={distance} error={errors.distance}
+              lockedAxes={lockedAxes} onLock={setLockedAxes}
+              onSelect={value => dispatch({ type: 'slide', parameter: 'distance', value })} />
           </div>
-          <Results />
+          <Results model={model} distance={distance} />
         </div>
         <Teaching />
-        <footer className="ef-preview-note">Layout preview · controls disabled · Example: Q = +1 nC, R = 1 m, r = 1.5 m.</footer>
+        <footer className="ef-preview-note">Teaching content uses the fixed solid-sphere example (Q = +1 nC, R = 1 m, r = 1.5 m).</footer>
       </div>
     </main>
   )

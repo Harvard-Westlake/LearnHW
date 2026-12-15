@@ -5,7 +5,7 @@ function Teaching() {
     <section className="teaching" aria-labelledby="ef-teaching-heading">
       <div className="panel-head">
         <h2 id="ef-teaching-heading">Make the connection</h2>
-        <span className="small">Optional · explore at your own pace</span>
+        <span className="small">Optional · solid-sphere example</span>
       </div>
       <div className="teaching-grid">
         <section className="panel teaching-card" aria-labelledby="ef-derivation-heading">

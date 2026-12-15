@@ -59,7 +59,15 @@
 .ef-page .field { display: grid; gap: 6px; margin-bottom: 20px; }
 .ef-page label { font-weight: 600; }
 .ef-page :is(input, select, button) { font: inherit; border-radius: 0; }
-.ef-page :is(input[type='number'], select) { min-height: 44px; width: 100%; min-width: 0; padding: 8px 10px; background: white; border: 1px solid var(--hw-border); }
+.ef-page :is(input[type='number'], input[type='text'], select) { min-height: 44px; width: 100%; min-width: 0; padding: 8px 10px; background: white; border: 1px solid var(--hw-secondary-black); }
+/* Shared form rules suppress outlines and use a faint halo. Give this explorer
+   a solid keyboard indicator that survives the scoped field border above. */
+.ef-page :is(input[type='number'], input[type='text'], select):enabled:focus-visible {
+  border-color: var(--hw-brand-red);
+  outline: 2px solid var(--hw-brand-red);
+  outline-offset: 2px;
+  box-shadow: none;
+}
 /* A custom chevron gives the native selector a consistent inset. */
 .ef-page #ef-model {
   appearance: none;
@@ -80,11 +88,12 @@
 .ef-page .check input { accent-color: var(--hw-brand-red); width: 18px; height: 18px; }
 .ef-page .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .ef-page button { padding: 10px 14px; min-height: 44px; border: 1px solid var(--hw-brand-red); background: white; color: var(--hw-brand-red); font-weight: 600; }
+.ef-page .actions button:enabled { cursor: pointer; }
 .ef-page button.primary { background: var(--hw-brand-red); color: white; }
 .ef-page button:disabled { cursor: default; opacity: 1; }
 
 .ef-page .graph { display: block; width: 100%; height: 260px; }
-.ef-page .graph text { fill: black; font: 16px var(--hw-font-sans); }
+.ef-page .graph text { fill: black; font: 14px var(--hw-font-sans); }
 .ef-page .legend { display: flex; gap: 4px 12px; flex-wrap: wrap; margin: 0; padding: 6px 0 0; background: transparent; border-radius: 0; border-top: 1px solid var(--hw-border); font-size: 13px; }
 .ef-page .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .ef-page .line { display: inline-block; width: 22px; border-top: 3px solid var(--hw-secondary-blue); }
@@ -120,3 +129,13 @@
   .ef-page .graph { height: auto; }
   .ef-page .ef-scene-blank { height: 280px; }
 }
+
+.ef-page .validation { color: #a30011; overflow-wrap: anywhere; }
+.ef-page input[aria-invalid="true"] { border-color: #a30011; }
+.ef-page input[type="range"] { min-height: 32px; }
+
+.ef-page .graph { touch-action: none; cursor: crosshair; }
+.ef-page .graph:focus-visible { outline: 2px solid var(--hw-brand-red); outline-offset: 3px; }
+.ef-page .graph-tools button { cursor: pointer; min-height: 44px; }
+.ef-page .graph-status { margin-top: 8px; }
+.ef-page .metric-value { overflow-wrap: anywhere; }

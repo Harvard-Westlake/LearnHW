@@ -107,7 +107,7 @@ function TopNav() {
     <header className="hw-topnav">
       <div className="container container--wide hw-topnav__inner" style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <NavLink to="/" end className={({ isActive }) => `hw-nav__link${isActive ? ' active' : ''}`} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <NavLink to="/" end aria-label="Home" className={({ isActive }) => `hw-nav__link${isActive ? ' active' : ''}`} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
             <HomeIcon />
           </NavLink>
           {parentLabel && (

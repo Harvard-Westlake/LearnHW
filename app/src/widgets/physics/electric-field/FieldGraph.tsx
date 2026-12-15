@@ -1,49 +1,86 @@
-// Static reference graph for Q = +1 nC and R = 1 m; selection is not enabled yet.
+import { useId, type KeyboardEvent, type PointerEvent } from 'react'
+import { MODEL_LABELS, sizeOf } from './exploration'
+import { automaticAxes, formatNumber, graphBranches, graphSelection, peakField, type GraphAxes } from './graph'
+import { calculate, shellBoundaryLimits, type Distribution } from './physics'
 
-function FieldGraph() {
+type Props = {
+  model: Distribution; distance: number; error?: string
+  lockedAxes: GraphAxes | null
+  onLock: (axes: GraphAxes | null) => void
+  onSelect: (distance: number) => void
+}
+const PLOT = { left: 100, right: 570, top: 35, bottom: 205 }
+
+export default function FieldGraph({ model, distance, error, lockedAxes, onLock, onSelect }: Props) {
+  const id = useId()
+  const axes = lockedAxes ?? automaticAxes(model, distance)
+  const field = calculate(model, distance).fieldMagnitude
+  const boundary = sizeOf(model)
+  const x = (value: number) => PLOT.left + value / axes.distance * (PLOT.right - PLOT.left)
+  // Clamp far overflow before constructing SVG coordinates; the clip path hides it.
+  const y = (value: number) => PLOT.bottom - Math.min(2, value / axes.field) * (PLOT.bottom - PLOT.top)
+  const branches = graphBranches(model, axes)
+  const offscreen = distance > axes.distance || peakField(model) > axes.field || boundary > axes.distance
+  const origin = model.kind === 'slab' ? 'midplane' : model.kind === 'solid-cylinder' ? 'axis' : 'center'
+
+  function selectPointer(event: PointerEvent<SVGSVGElement>) {
+    const matrix = event.currentTarget.getScreenCTM()
+    if (!matrix) return
+    const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse())
+    onSelect(graphSelection((point.x - PLOT.left) / (PLOT.right - PLOT.left), axes))
+  }
+
+  function selectKey(event: KeyboardEvent<SVGSVGElement>) {
+    const steps: Record<string, number> = { ArrowRight: 0.01, ArrowUp: 0.01, ArrowLeft: -0.01, ArrowDown: -0.01, PageUp: 0.1, PageDown: -0.1 }
+    if (!(event.key in steps) && event.key !== 'Home' && event.key !== 'End') return
+    event.preventDefault()
+    onSelect(event.key === 'Home' ? 0 : event.key === 'End' ? 15 : Math.round(Math.max(0, Math.min(15, distance + steps[event.key])) * 100) / 100)
+  }
+
   return (
-    <section className="panel graph-panel">
-      <div className="panel-head">
-        <h2 data-step="3">Field magnitude vs. distance</h2>
-        <span className="small">Exterior observation</span>
-      </div>
-      <svg className="graph" viewBox="0 0 550 245" role="img" aria-labelledby="ef-graph-title ef-graph-description">
-        <title id="ef-graph-title">Field magnitude against distance for the solid sphere</title>
-        <desc id="ef-graph-description">The field rises linearly from zero to 8.988 newtons per coulomb at the one meter material boundary, then decreases with inverse square distance. At 1.5 meters, the field is 3.994 newtons per coulomb.</desc>
-        <g stroke="#000" strokeOpacity=".08">
-          <path d="M60 52H495M60 116H495" />
+    <section className="panel graph-panel" aria-labelledby={`${id}-heading`}>
+      <div className="panel-head"><h2 id={`${id}-heading`} data-step="3">Field magnitude vs. distance</h2></div>
+      <p className="small" id={`${id}-help`}>Select or drag to set distance. Arrow keys: 0.01 m; Page Up/Down: 0.1 m; Home/End: 0/15 m.</p>
+      <svg className="graph" viewBox="0 0 600 270" role="slider" tabIndex={0}
+        aria-label={`Observation distance from ${origin}`} aria-describedby={`${id}-help ${id}-status`}
+        aria-valuemin={0} aria-valuemax={15} aria-valuenow={distance} aria-valuetext={`${distance} m; field ${formatNumber(field)} N/C`}
+        onKeyDown={selectKey}
+        onPointerDown={event => { if (event.button !== 0) return; event.currentTarget.setPointerCapture(event.pointerId); selectPointer(event) }}
+        onPointerMove={event => { if (event.currentTarget.hasPointerCapture(event.pointerId)) selectPointer(event) }}
+        onPointerUp={event => { if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId) }}>
+        <title>{MODEL_LABELS[model.kind]}: field magnitude against distance</title>
+        <defs><clipPath id={`${id}-clip`}><rect x={PLOT.left} y={PLOT.top} width={PLOT.right - PLOT.left} height={PLOT.bottom - PLOT.top + 2} /></clipPath></defs>
+        {[0, 0.5, 1].map(fraction => <g key={fraction}>
+          <path d={`M${PLOT.left} ${y(fraction * axes.field)}H${PLOT.right}`} stroke="black" strokeOpacity=".1" />
+          <text x={PLOT.left - 8} y={y(fraction * axes.field) + 5} textAnchor="end">{formatNumber(fraction * axes.field)}</text>
+          <text x={x(fraction * axes.distance)} y="228" textAnchor="middle">{formatNumber(fraction * axes.distance)}</text>
+        </g>)}
+        <path d={`M${PLOT.left} ${PLOT.top}V${PLOT.bottom}H${PLOT.right}`} fill="none" stroke="black" />
+        <text x="10" y="19">E (N/C)</text>
+        <text x="335" y="256" textAnchor="middle">Distance from {origin} (m)</text>
+        <g clipPath={`url(#${id}-clip)`}>
+          <path d={`M${x(boundary)} ${PLOT.top}V${PLOT.bottom}`} stroke="black" strokeDasharray="5 5" />
+          {branches.map((branch, index) => <path key={index} data-field-branch={index}
+            d={branch.map((point, i) => `${i === 0 ? 'M' : 'L'}${x(point.distance)},${y(point.field)}`).join(' ')}
+            fill="none" stroke="#539ADC" strokeWidth="3" />)}
+          {model.kind === 'spherical-shell' && [0, shellBoundaryLimits(model).outside.fieldMagnitude].map((limit, index) =>
+            <circle key={index} cx={x(boundary)} cy={y(limit)} r="4" fill="white" stroke="#539ADC" strokeWidth="2" />)}
+          <path d={`M${x(distance)} ${y(field)}V${PLOT.bottom}`} stroke="#EDA300" strokeDasharray="4 4" />
+          <circle cx={x(distance)} cy={y(field)} r="5" fill="#EDA300" stroke="black" strokeWidth="1.5" />
         </g>
-        <path d="M60 30V180H505" fill="none" stroke="black" />
-        <path d="M205 32V180" stroke="black" strokeDasharray="5 5" />
-        <text x="215" y="37">R</text>
-        <text x="13" y="23">E (N/C)</text>
-        <g fontSize="13">
-          <text x="32" y="185">0</text>
-          <text x="25" y="121">5</text>
-          <text x="25" y="57">10</text>
-          <text x="57" y="204">0</text>
-          <text x="201" y="204">1</text>
-          <text x="346" y="204">2</text>
-          <text x="491" y="204">3</text>
-          <text x="365" y="232">Distance from center (m)</text>
-        </g>
-        <path d="M60.00,180.00 L67.25,174.25 L74.50,168.50 L81.75,162.74 L89.00,156.99 L96.25,151.24 L103.50,145.49 L110.75,139.73 L118.00,133.98 L125.25,128.23 L132.50,122.48 L139.75,116.72 L147.00,110.97 L154.25,105.22 L161.50,99.47 L168.75,93.72 L176.00,87.96 L183.25,82.21 L190.50,76.46 L197.75,70.71 L205.00,64.95 L212.25,75.65 L219.50,84.92 L226.75,93.01 L234.00,100.11 L241.25,106.37 L248.50,111.93 L255.75,116.87 L263.00,121.30 L270.25,125.28 L277.50,128.87 L284.75,132.11 L292.00,135.06 L299.25,137.74 L306.50,140.19 L313.75,142.43 L321.00,144.49 L328.25,146.39 L335.50,148.13 L342.75,149.74 L350.00,151.24 L357.25,152.62 L364.50,153.91 L371.75,155.11 L379.00,156.23 L386.25,157.27 L393.50,158.25 L400.75,159.17 L408.00,160.03 L415.25,160.83 L422.50,161.59 L429.75,162.31 L437.00,162.98 L444.25,163.62 L451.50,164.22 L458.75,164.79 L466.00,165.33 L473.25,165.84 L480.50,166.32 L487.75,166.78 L495.00,167.22" fill="none" stroke="#539ADC" strokeWidth="3" />
-        <path d="M277.5 128.87V180" stroke="#EDA300" strokeDasharray="4 4" />
-        <circle cx="277.5" cy="128.87" r="5" fill="#EDA300" stroke="black" strokeWidth="1.5" />
-        <text x="293" y="116">r = 1.5 m</text>
       </svg>
       <div className="legend">
-        <span><i className="line" aria-hidden="true"></i>Field magnitude</span>
+        <span><i className="line" aria-hidden="true" />Field magnitude</span>
         <span>● Gold point: observation</span>
-        <span>Dashed black: material boundary</span>
+        <span>Dashed black: material boundary ({formatNumber(boundary)} m)</span>
       </div>
+      <p className="small">Observation: r = {formatNumber(distance)} m; E = {formatNumber(field)} N/C.</p>
+      {model.kind === 'spherical-shell' && <p className="small">Open circles show the shell’s one-sided limits; the field at the shell is undefined.</p>}
       <div className="graph-tools">
-        <label className="check">
-          <input type="checkbox" disabled />Lock axes</label>
-        <button disabled>Fit graph</button>
+        <label className="check"><input type="checkbox" checked={lockedAxes !== null} onChange={event => onLock(event.target.checked ? axes : null)} />Lock axes</label>
+        <button onClick={() => onLock(null)}>Fit graph</button>
       </div>
+      <p className="small graph-status" id={`${id}-status`} role="status">{error ?? (offscreen ? 'Values extend beyond the locked axes and are clipped. Choose Fit graph to show all values.' : lockedAxes ? 'Axes locked.' : 'Axes scale automatically.')}</p>
     </section>
   )
 }
-
-export default FieldGraph
