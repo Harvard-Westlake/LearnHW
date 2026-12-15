@@ -91,7 +91,7 @@ export function validateAxisLabel(axis,label){
   return null;
 }
 
-export const inBounds=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&p[0]>=0&&p[0]<=16&&p[1]>=-30&&p[1]<=110;
+export const inBounds=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&p[0]>=0&&p[0]<=16&&p[1]>=-100&&p[1]<=110;
 const ordered=points=>[...points].sort((a,b)=>a[0]-b[0]);
 export function fitLine(points){
   const [left,right]=ordered(points),slope=(right[1]-left[1])/(right[0]-left[0]);

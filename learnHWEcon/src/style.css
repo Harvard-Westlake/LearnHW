@@ -222,7 +222,7 @@ footer{margin:0 16px;gap:16px;font-size:9px}
 .canvas-actions .text-button { min-height: 36px; font-size: 11px; white-space: nowrap; }
 .text-button:disabled { color: #a4a199; cursor: default; text-decoration: none; }
 .graph-canvas { position: relative; margin-top: 12px; border: 1px solid #e5e2db; background: #fff; }
-#graph { aspect-ratio: 640 / 445; touch-action: manipulation; }
+#graph { height: auto; touch-action: manipulation; }
 #graph:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 .graph-readout { position: absolute; right: 12px; top: 6px; font-size: 10px; color: #777; pointer-events: none; }
 .graph-panel #feedback .feedback { margin: 10px 0; }

@@ -28,7 +28,7 @@ function selectCompany(id){axisChoice=null;progress.current=id;progress.cases[id
 function practiceAxes(s){
   return ['vertical','horizontal'].map(axis=>{
     const label=s.axes?.[axis],placed=label===(axis==='vertical'?'dollars':'quantity');
-    const x=axis==='vertical'?62:350,y=axis==='vertical'?24:435;
+    const x=axis==='vertical'?62:350,y=axis==='vertical'?24:plotBottom()+27;
     const text=placed?axisLabels[label]:`${axis==='vertical'?'Vertical':'Horizontal'} axis · tap to label`;
     return placed?`<text class="axis-title placed-axis" data-axis="${axis}" x="${x}" y="${y}">${text}</text>`:`<g class="axis-drop-target" data-place-axis="${axis}" role="button" tabindex="0" aria-label="Label ${axis} axis"><rect x="${x-5}" y="${y-21}" width="${axis==='vertical'?330:245}" height="32"/><text class="axis-title" x="${x}" y="${y}">${text}</text></g>`;
   }).join('');
@@ -44,9 +44,11 @@ function placeAxisLabel(axis){
   save();say(axesComplete(s.axes)?'Axes labeled. You can draw the curves now.':`${axis==='vertical'?'Vertical':'Horizontal'} axis labeled. Label the other axis next.`,true);
 }
 const X=x=>62+x*33,Y=y=>330-y*2.6;
+const plotBottom=()=>kind()==='oligopoly'?590:408;
+const minimumY=()=>kind()==='oligopoly'?-100:-30;
 function graph(s){
   const g=geometry(s.curves);
-  let svg=`<svg id="graph" viewBox="0 0 640 445" tabindex="0" role="group" aria-roledescription="drawing canvas" aria-labelledby="graph-title graph-desc"><title id="graph-title">Qualitative firm graph</title><desc id="graph-desc">Unnumbered axes: price, cost and revenue vertically; quantity horizontally. Choose a colored curve and tap to draw. Arrow keys move the cursor; Enter places a point; Escape clears pending points.</desc><defs><clipPath id="plot"><rect x="62" y="44" width="528" height="364"/></clipPath></defs><path class="axis" d="M62 40V408M62 330H598"/>${practiceAxes(s)}<g clip-path="url(#plot)">`;
+  let svg=`<svg id="graph" viewBox="0 0 640 ${plotBottom()+37}" tabindex="0" role="group" aria-roledescription="drawing canvas" aria-labelledby="graph-title graph-desc"><title id="graph-title">Qualitative firm graph</title><desc id="graph-desc">Unnumbered axes: price, cost and revenue vertically; quantity horizontally. Choose a colored curve and tap to draw. Arrow keys move the cursor; Enter places a point; Escape clears pending points.</desc><defs><clipPath id="plot"><rect x="62" y="44" width="528" height="${plotBottom()-44}"/></clipPath></defs><path class="axis" d="M62 40V${plotBottom()}M62 330H598"/>${practiceAxes(s)}<g clip-path="url(#plot)">`;
   if(s.shade&&s.shade!==true){
     svg+=`<rect class="result-area" x="${X(0)}" y="${Y(Math.max(g.price,g.cost))}" width="${g.quantity*33}" height="${Math.abs(g.price-g.cost)*2.6}" fill="${g.outcome==='loss'?'#da0016':'#eda300'}" opacity=".22"/>`;
   }
@@ -167,8 +169,8 @@ function bind(){
     const mappedPoint=e=>{
       const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;
       const mapped=p.matrixTransform(svg.getScreenCTM().inverse());
-      if(mapped.x<54||mapped.x>598||mapped.y<36||mapped.y>416)return null;
-      return [Math.max(0,Math.min(16,(mapped.x-62)/33)),Math.max(-30,Math.min(110,(330-mapped.y)/2.6))];
+      if(mapped.x<54||mapped.x>598||mapped.y<36||mapped.y>plotBottom()+8)return null;
+      return [Math.max(0,Math.min(16,(mapped.x-62)/33)),Math.max(minimumY(),Math.min(110,(330-mapped.y)/2.6))];
     };
     const snap=point=>{
       // Only snap to the student's own vertices and intersections; no template targets.
@@ -219,7 +221,7 @@ function bind(){
       if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){
         e.preventDefault();
         const step=.25;
-        cursor=[Math.max(0,Math.min(16,cursor[0]+(e.key==='ArrowRight'?step:e.key==='ArrowLeft'?-step:0))),Math.max(-30,Math.min(110,cursor[1]+(e.key==='ArrowUp'?1:e.key==='ArrowDown'?-1:0)))];
+        cursor=[Math.max(0,Math.min(16,cursor[0]+(e.key==='ArrowRight'?step:e.key==='ArrowLeft'?-step:0))),Math.max(minimumY(),Math.min(110,cursor[1]+(e.key==='ArrowUp'?1:e.key==='ArrowDown'?-1:0)))];
         preview(cursor);const dot=svg.querySelector('#keyboard-cursor');dot.setAttribute('cx',X(cursor[0]));dot.setAttribute('cy',Y(cursor[1]));dot.setAttribute('visibility','visible');
       }else if(e.key==='Enter'||e.key===' '){e.preventDefault();plot(snap(cursor));app.querySelector('#graph')?.focus({preventScroll:true});}
       else if(e.key==='Escape'){pending=[];feedback=null;render();app.querySelector('#graph')?.focus({preventScroll:true});}

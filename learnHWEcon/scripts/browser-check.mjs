@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {companies,structures,curveKeysFor,graphGeometry,validateGraph} from '../src/economics.js';
 const browser=await chromium.launch({channel:'chrome',headless:true});
 const sketches={
- oligopoly:{demandUpper:[[0,90],[6,72]],demandLower:[[6,72],[12,36]],mrUpper:[[0,90],[6,54]],mrLower:[[6,36],[10,-12]],mc:[[0,24],[10,54]],atc:[[2,50],[4,36],[9,48]]},
+ oligopoly:{demandUpper:[[0,90],[6,72]],demandLower:[[6,72],[12,36]],mrUpper:[[0,90],[6,54]],mrLower:[[6,36],[16,-84]],mc:[[0,24],[10,54]],atc:[[2,50],[4,36],[9,48]]},
  monopoly:{demand:[[0,100],[12,28]],mr:[[0,100],[10,-20]],mc:[[0,16],[12,40]],atc:[[1,50],[4,24],[10,32]]},
  'monopolistic-competition':{demand:[[0,90],[12,42]],mr:[[0,90],[10,10]],mc:[[0,18],[12,42]],atc:[[2,45],[5,28],[12,36]]},
  'pure-competition':{demand:[[0,60],[14,60]],mr:[[2,60],[12,60]],mc:[[0,20],[12,68]],atc:[[3,58],[6,44],[12,50]]}
@@ -134,6 +134,10 @@ try{
     }
     for(const point of curves[key])await tap(...point);
     assert.ok((await saved()).cases[c.id].curves[key],`${c.name}: ${key} must validate`);
+    if(key==='mrLower'){
+     const lower=(await saved()).cases[c.id].curves.mrLower;assert.ok(lower.some(point=>point[1]<-80),'Lower MR must be drawable well below the quantity axis');
+     const bottom=await page.locator('#plot rect').getAttribute('height');assert.ok(Number(bottom)>500);
+    }
     if(key===keys[0]){await page.reload();assert.ok((await saved()).cases[c.id].curves[key]);}
    }
    const s=(await saved()).cases[c.id],g=graphGeometry(s.curves,c.structure);assert.equal(validateGraph(s.curves,true,c.structure),null);
