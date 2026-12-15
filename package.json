@@ -1,0 +1,7 @@
+{
+  "name": "shane-learn-hw",
+  "private": true,
+  "scripts": {
+    "brain": "npm --prefix app run dev"
+  }
+}
