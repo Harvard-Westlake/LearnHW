@@ -33,7 +33,12 @@ export type Plane = PlaneConfig & {
 
 function ticks(min: number, max: number, step: number) {
   const out: number[] = []
-  for (let v = Math.ceil(min / step) * step; v <= max + 1e-9; v += step) out.push(Math.round(v * 1e6) / 1e6)
+  for (let value = Math.ceil(min / step) * step; value <= max + 1e-9;) {
+    out.push(Math.abs(value) <= Number.MAX_SAFE_INTEGER / 1e6 ? Math.round(value * 1e6) / 1e6 : value)
+    const next = value + step
+    if (next <= value) break
+    value = next
+  }
   return out
 }
 

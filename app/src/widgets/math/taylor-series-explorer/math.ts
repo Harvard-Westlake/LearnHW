@@ -1,10 +1,11 @@
-import { createPlane, curvePath, niceStep, samplePoints, type Plane, type View } from '../../../utils/plane'
+import { createPlane, curvePath, niceStep, samplePoints, type Plane, type Point, type View } from '../../../utils/plane'
+import { parseCustomFunction } from './custom-function'
 
 type Fraction = { numerator: bigint; denominator: bigint }
 type ConvergenceInterval = { tex: string; contains: (x: number) => boolean }
 type TestPoint = { x: number; note?: string }
 
-type ExampleConfig = {
+type TaylorFunction = {
   id: string
   label: string
   functionTex: string
@@ -12,6 +13,8 @@ type ExampleConfig = {
   center: number
   initialProbe: number
   view: View
+}
+type ExampleConfig = TaylorFunction & {
   terms: readonly Fraction[]
   convergence: ConvergenceInterval
   testPoints?: readonly TestPoint[]
@@ -22,7 +25,14 @@ type ExampleConfig = {
   terminates?: boolean
 }
 
-type TaylorExample = ExampleConfig & { coefficients: readonly number[] }
+type TaylorPreset = ExampleConfig & { kind: 'preset'; coefficients: readonly number[] }
+export type CustomTaylorExample = TaylorFunction & {
+  kind: 'custom'
+  source: string
+  coefficients: readonly number[]
+  canDrawAcross: (left: number, right: number) => boolean
+}
+export type TaylorExample = TaylorPreset | CustomTaylorExample
 
 const plotGeometry = { width: 760, height: 520, margin: { top: 18, right: 18, bottom: 36, left: 42 } }
 const { width, height, margin } = plotGeometry
@@ -52,7 +62,7 @@ function binomialTerms(twiceExponent: 1 | -1) {
   return { terms, binomialTwiceExponent: twiceExponent }
 }
 
-function createExample(config: ExampleConfig): TaylorExample {
+function createExample(config: ExampleConfig): TaylorPreset {
   const { xMin, xMax, yMin, yMax } = config.view
   const xSpan = xMax - xMin
   const ySpan = yMax - yMin
@@ -61,6 +71,7 @@ function createExample(config: ExampleConfig): TaylorExample {
   const yPadding = Math.max(0, (xSpan / plotAspectRatio - ySpan) / 2)
   return {
     ...config,
+    kind: 'preset',
     view: { xMin: xMin - xPadding, xMax: xMax + xPadding, yMin: yMin - yPadding, yMax: yMax + yPadding },
     coefficients: config.terms.map(({ numerator, denominator }) => (
       (config.factor?.value ?? 1) * Number(numerator) / Number(denominator)
@@ -171,15 +182,92 @@ export const TAYLOR_EXAMPLES = [
   }),
 ] as const
 
+function boundsAround(center: number, radius: number): [number, number] {
+  const padding = Math.max(radius, Math.abs(center) * Number.EPSILON * 32)
+  return [Math.max(-Number.MAX_VALUE, center - padding), Math.min(Number.MAX_VALUE, center + padding)]
+}
+
+export function createCustomTaylorExample(source: string, center: number): CustomTaylorExample {
+  const { coefficientsAt, ...custom } = parseCustomFunction(source)
+  const coefficients = coefficientsAt(center)
+  const [xMin, xMax] = boundsAround(center, 3)
+  const centerValue = coefficients[0]
+  const offsets = Array.from({ length: 25 }, (_, index) => (
+    Math.abs(custom.evaluate(xMin + (xMax - xMin) * index / 24) - centerValue)
+  )).filter(Number.isFinite).sort((a, b) => a - b)
+  const typicalOffset = offsets[Math.floor((offsets.length - 1) * 0.8)] ?? 0
+  const yRadius = Math.max(2, Math.min(typicalOffset * 1.2, Number.MAX_VALUE / 4))
+  const [yMin, yMax] = boundsAround(centerValue, yRadius)
+  const initialProbe = [center + 1, center - 1].find(x => Number.isFinite(custom.evaluate(x))) ?? center
+
+  return {
+    ...custom,
+    kind: 'custom',
+    id: 'custom',
+    label: 'Custom function',
+    source,
+    center,
+    initialProbe,
+    view: { xMin, xMax, yMin, yMax },
+    coefficients,
+  }
+}
+
 export function createTaylorPlane(view: View): Plane {
   const xSpan = view.xMax - view.xMin
   const ySpan = view.yMax - view.yMin
-  const xStep = niceStep(xSpan)
+  const xStep = Math.max(niceStep(xSpan), Math.max(Math.abs(view.xMin), Math.abs(view.xMax)) * Number.EPSILON)
   const equalScale = Math.abs(xSpan / ySpan - plotAspectRatio) < 1e-9
-  return createPlane({ ...plotGeometry, ...view, xStep, yStep: equalScale ? xStep : niceStep(ySpan) })
+  const yStep = Math.max(
+    equalScale ? xStep : niceStep(ySpan),
+    Math.max(Math.abs(view.yMin), Math.abs(view.yMax)) * Number.EPSILON,
+  )
+  return createPlane({ ...plotGeometry, ...view, xStep, yStep })
+}
+
+function customFunctionPath(example: CustomTaylorExample, plane: Plane): string {
+  const points = samplePoints(plane, example.evaluate)
+  if (plane.xMin < example.center && example.center < plane.xMax && !points.some(({ x }) => x === example.center)) {
+    const index = points.findIndex(({ x }) => x > example.center)
+    points.splice(index, 0, { x: example.center, y: example.evaluate(example.center) })
+  }
+
+  const paths: string[] = []
+  let segment: Point[] = Number.isFinite(points[0].y) ? [points[0]] : []
+
+  function flushSegment() {
+    if (segment.length > 1) paths.push(curvePath(segment, plane))
+    segment = []
+  }
+
+  function appendInterval(left: Point, right: Point, subdivisions: number) {
+    const leftDefined = Number.isFinite(left.y)
+    const rightDefined = Number.isFinite(right.y)
+    if (leftDefined && rightDefined && example.canDrawAcross(left.x, right.x)) {
+      segment.push(right)
+      return
+    }
+
+    // Refine uncertain intervals so a break stays near its pole or domain boundary.
+    const midpoint = left.x + (right.x - left.x) / 2
+    if (subdivisions > 0 && (leftDefined || rightDefined) && left.x < midpoint && midpoint < right.x) {
+      const middle = { x: midpoint, y: example.evaluate(midpoint) }
+      appendInterval(left, middle, subdivisions - 1)
+      appendInterval(middle, right, subdivisions - 1)
+      return
+    }
+
+    flushSegment()
+    if (rightDefined) segment.push(right)
+  }
+
+  for (let index = 1; index < points.length; index += 1) appendInterval(points[index - 1], points[index], 6)
+  flushSegment()
+  return paths.join(' ')
 }
 
 export function taylorFunctionPath(example: TaylorExample, plane: Plane): string {
+  if (example.kind === 'custom') return customFunctionPath(example, plane)
   const { domain, discontinuity } = example
   const xMin = Math.max(plane.xMin, domain?.lowerBound ?? plane.xMin)
   if (xMin > plane.xMax) return ''
@@ -199,12 +287,34 @@ export function geometricSeriesBehavior(x: number) {
   return Math.abs(x) < 1 ? 'converges' : 'diverges'
 }
 
-export function taylorTermTex(example: TaylorExample, order: number, includePower = true): string {
-  const { numerator, denominator } = example.terms[order]
-  if (numerator === 0n) return '0'
+export function taylorNumberTex(value: number): string {
+  return String(value).replace(/e\+?(-?\d+)$/, '\\times 10^{$1}')
+}
 
-  const offset = example.center === 0 ? 'x' : `\\left(x-${example.center}\\right)`
-  const power = includePower && order > 0 ? (order === 1 ? offset : `${offset}^{${order}}`) : ''
+function roundedTaylorCoefficient(value: number): number {
+  return Number(value.toPrecision(7))
+}
+
+export function taylorTermIsRounded(example: TaylorExample, order: number): boolean {
+  const coefficient = example.coefficients[order]
+  return example.kind === 'custom' && roundedTaylorCoefficient(coefficient) !== coefficient
+}
+
+export function taylorTermTex(example: TaylorExample, order: number, includePower = true): string {
+  const coefficient = example.coefficients[order]
+  if (coefficient === 0) return '0'
+  const { center } = example
+  const sign = center < 0 ? '+' : '-'
+  const offset = center === 0 ? 'x' : '\\left(x' + sign + taylorNumberTex(Math.abs(center)) + '\\right)'
+  const power = includePower && order > 0 ? (order === 1 ? offset : offset + '^{' + order + '}') : ''
+  if (example.kind === 'custom') {
+    const magnitude = roundedTaylorCoefficient(Math.abs(coefficient))
+    if (magnitude === 1 && power) return power
+    const tex = taylorNumberTex(magnitude)
+    return (power && String(magnitude).includes('e') ? '\\left(' + tex + '\\right)' : tex) + power
+  }
+
+  const { numerator, denominator } = example.terms[order]
   const factors = `${example.factor?.tex ?? ''}${power}`
   if (order > fullPolynomialOrder && example.binomialTwiceExponent !== undefined) {
     const exponent = `${example.binomialTwiceExponent === -1 ? '-' : ''}\\tfrac{1}{2}`
@@ -267,7 +377,7 @@ export function taylorAbsoluteError(
     return error > 0 ? error : null
   }
 
-  if (example.terminates) {
+  if (example.kind === 'preset' && example.terminates) {
     let tail = 0
     for (let power = example.coefficients.length - 1; power > order; power -= 1) {
       tail = tail * offset + example.coefficients[power]

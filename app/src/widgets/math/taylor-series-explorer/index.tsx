@@ -1,9 +1,13 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState, type FormEvent } from 'react'
 import { CoordinatePlane, Legend, PlotFrame } from '../../../components/explorer'
 import { Tex } from '../../../components/tex'
 import { clamp, roundTo } from '../../../utils/format'
-import { curvePath, inPlane, panView, sameView, samplePoints, zoomView, type Point, type ZoomAxis } from '../../../utils/plane'
-import { createTaylorPlane, evaluateTaylorPolynomial, EXPONENTIAL_EXAMPLE, fullPolynomialOrder, geometricSeriesBehavior, TAYLOR_EXAMPLES, taylorAbsoluteError, taylorFunctionPath, taylorTermTex } from './math'
+import { curvePath, inPlane, panView, sameView, samplePoints, zoomView, type Point, type View, type ZoomAxis } from '../../../utils/plane'
+import {
+  createCustomTaylorExample, createTaylorPlane, evaluateTaylorPolynomial, EXPONENTIAL_EXAMPLE,
+  fullPolynomialOrder, geometricSeriesBehavior, TAYLOR_EXAMPLES, taylorAbsoluteError, taylorFunctionPath,
+  taylorNumberTex, taylorTermIsRounded, taylorTermTex, type CustomTaylorExample, type TaylorExample,
+} from './math'
 
 const zoomStep = 1.25
 
@@ -44,8 +48,104 @@ function probeEvaluation(expression: string, value: number) {
   )
 }
 
+function CustomFunctionEditor({ applied, onApply }: {
+  applied: CustomTaylorExample | null
+  onApply: (example: CustomTaylorExample) => void
+}) {
+  const [expression, setExpression] = useState('')
+  const [centerInput, setCenterInput] = useState('0')
+  const [{ expressionError, centerError }, setErrors] = useState<{ expressionError?: string; centerError?: string }>({})
+  const trimmedExpression = expression.trim()
+  const center = centerInput === '' ? NaN : Number(centerInput)
+  const isApplied = applied?.source === trimmedExpression && applied.center === center
+
+  function apply(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!trimmedExpression || !Number.isFinite(center)) {
+      setErrors({
+        expressionError: trimmedExpression ? undefined : 'Enter a function of x.',
+        centerError: Number.isFinite(center) ? undefined : 'Enter a finite number for the center.',
+      })
+      return
+    }
+
+    try {
+      const example = createCustomTaylorExample(trimmedExpression, center)
+      setErrors({})
+      onApply(example)
+    } catch (error) {
+      if (error instanceof SyntaxError) setErrors({ expressionError: error.message })
+      else if (error instanceof RangeError) setErrors({ centerError: error.message })
+      else throw error
+    }
+  }
+
+  return (
+    <form className="xp-controls-panel" noValidate onSubmit={apply}>
+      <div>
+        <label className="label" htmlFor="taylor-custom-expression">Function f(x)</label>
+        <input
+          className={`input${expressionError ? ' is-invalid' : ''}`}
+          id="taylor-custom-expression"
+          type="text"
+          value={expression}
+          placeholder="sin(x) + x^2"
+          autoCapitalize="none"
+          spellCheck={false}
+          required
+          onChange={event => {
+            setExpression(event.currentTarget.value)
+            setErrors({})
+          }}
+          aria-invalid={Boolean(expressionError)}
+          aria-describedby={`taylor-custom-syntax${expressionError ? ' taylor-custom-expression-error' : ''}`}
+        />
+        <span className="helper-text" id="taylor-custom-syntax">Try sin(x), 2x + 1, or exp(x) for e to the x.</span>
+        {expressionError && (
+          <div className="error-text" id="taylor-custom-expression-error" role="alert">{expressionError}</div>
+        )}
+      </div>
+      <div>
+        <label className="label" htmlFor="taylor-custom-center">Center (a)</label>
+        <input
+          className={`input${centerError ? ' is-invalid' : ''}`}
+          id="taylor-custom-center"
+          type="number"
+          step="any"
+          inputMode="decimal"
+          value={centerInput}
+          required
+          onChange={event => {
+            setCenterInput(event.currentTarget.value)
+            setErrors(current => ({ expressionError: current.expressionError }))
+          }}
+          aria-invalid={Boolean(centerError)}
+          aria-describedby={centerError ? 'taylor-custom-center-error' : undefined}
+        />
+        {centerError && (
+          <div className="error-text" id="taylor-custom-center-error" role="alert">{centerError}</div>
+        )}
+      </div>
+      <div className="xp-controls-panel__actions">
+        <button className="btn" type="submit">Apply</button>
+      </div>
+      <div className="helper-text" role="status">{isApplied && 'Custom function plotted.'}</div>
+    </form>
+  )
+}
+
+function canUseView({ xMin, xMax, yMin, yMax }: View): boolean {
+  return xMin < xMax && yMin < yMax && Number.isFinite(xMax - xMin) && Number.isFinite(yMax - yMin)
+}
+
 export default function TaylorSeriesExplorer() {
-  const [{ example, order, probeInput, view, defaultView }, setState] = useState({
+  const [{ example, order, probeInput, view, defaultView }, setState] = useState<{
+    example: TaylorExample
+    order: number
+    probeInput: string
+    view: View
+    defaultView: View
+  }>({
     example: EXPONENTIAL_EXAMPLE,
     order: 0,
     probeInput: String(EXPONENTIAL_EXAMPLE.initialProbe),
@@ -53,9 +153,14 @@ export default function TaylorSeriesExplorer() {
     defaultView: EXPONENTIAL_EXAMPLE.view,
   })
   const [orderDraft, setOrderDraft] = useState<string | null>(null)
-  const { center, coefficients, convergence, domain, terms, testPoints } = example
+  const [editingCustomFunction, setEditingCustomFunction] = useState(false)
+  const [customExample, setCustomExample] = useState<CustomTaylorExample | null>(null)
+  const { center, coefficients } = example
+  const preset = example.kind === 'preset' ? example : undefined
+  const { convergence, domain, testPoints } = preset ?? {}
+  const centerTex = taylorNumberTex(center)
   const maxOrder = coefficients.length - 1
-  const canCompareCenters = example.evaluate === Math.exp
+  const canCompareCenters = !editingCustomFunction && example.evaluate === Math.exp
   const viewMoved = !sameView(view, defaultView)
   const { plane, functionPath } = useMemo(() => {
     const plane = createTaylorPlane(view)
@@ -66,30 +171,32 @@ export default function TaylorSeriesExplorer() {
     () => curvePath(samplePoints(plane, x => evaluateTaylorPolynomial(x, center, coefficients, order)), plane),
     [plane, center, coefficients, order],
   )
-  const derivativeTex = order === 0 ? `f(${center})` : `f^{(${order})}(${center})`
-  const coefficientTex = `${terms[order].numerator < 0n ? '-' : ''}${taylorTermTex(example, order, false)}`
-  const termDescription = terms[order].numerator === 0n
+  const derivativeTex = order === 0 ? 'f(' + centerTex + ')' : 'f^{(' + order + ')}(' + centerTex + ')'
+  const coefficientTex = (coefficients[order] < 0 ? '-' : '') + taylorTermTex(example, order, false)
+  const termDescription = coefficients[order] === 0
     ? (order === 0
       ? 'The function value at the center is zero, so the starting polynomial is zero.'
       : `The derivative of order ${order} at the center is zero. Adding zero leaves the polynomial and graph unchanged.`)
     : (termDescriptions[order] ?? `This term matches the derivative of order ${order} at the center.`)
   // Skip earlier zero terms while keeping the current step visible even when its coefficient is zero.
-  const visiblePowers = terms.slice(0, order + 1).flatMap(({ numerator }, power) => (
-    numerator !== 0n || power === order ? [power] : []
+  const visiblePowers = coefficients.slice(0, order + 1).flatMap((coefficient, power) => (
+    coefficient !== 0 || power === order ? [power] : []
   ))
   const compactEquation = order > fullPolynomialOrder
   const displayedPowers = compactEquation ? [...visiblePowers.slice(0, 3), order] : visiblePowers
+  const coefficientRelation = taylorTermIsRounded(example, order) ? '\\approx' : '='
+  const polynomialRelation = displayedPowers.some(power => taylorTermIsRounded(example, power)) ? '\\approx' : '='
   const probeX = probeInput === '' ? NaN : Number(probeInput)
   const hasProbe = Number.isFinite(probeX)
-  const probeArgument = String(probeX).replace(/e\+?(-?\d+)$/, '\\times 10^{$1}')
-  const functionDefined = domain?.contains(probeX) ?? true
+  const probeArgument = taylorNumberTex(probeX)
+  const functionValue = hasProbe && domain?.contains(probeX) !== false ? example.evaluate(probeX) : NaN
+  const functionDefined = !Number.isNaN(functionValue)
   const testPointNote = example.id === 'geometric'
     ? geometricNotes[geometricSeriesBehavior(probeX)]
     : testPoints?.find(({ x }) => x === probeX)?.note
-  const convergenceNote = testPointNote ?? (convergence.contains(probeX)
+  const convergenceNote = testPointNote ?? (convergence && (convergence.contains(probeX)
     ? 'The series converges at this test point.'
-    : 'The series diverges at this test point.')
-  const functionValue = functionDefined ? example.evaluate(probeX) : NaN
+    : 'The series diverges at this test point.'))
   const polynomialValue = evaluateTaylorPolynomial(probeX, center, coefficients, order)
   const absoluteError = taylorAbsoluteError(example, probeX, order, functionValue, polynomialValue)
   const errorValue = absoluteError === null
@@ -103,13 +210,16 @@ export default function TaylorSeriesExplorer() {
   const showProbe = probeX >= plane.xMin && probeX <= plane.xMax
   const probePlotX = plane.mapX(probeX)
   const probeHandleY = clamp(plane.mapY(0), plane.margin.top + 10, plane.margin.top + plane.plotHeight - 10)
-  const probeFunctionY = plane.mapY(clamp(functionValue, plane.yMin, plane.yMax))
-  const probePolynomialY = plane.mapY(clamp(polynomialValue, plane.yMin, plane.yMax))
+  const probeFunctionY = Number.isFinite(functionValue) ? plane.mapY(clamp(functionValue, plane.yMin, plane.yMax)) : NaN
+  const probePolynomialY = Number.isFinite(polynomialValue) ? plane.mapY(clamp(polynomialValue, plane.yMin, plane.yMax)) : NaN
   const probeAlignmentY = Number.isFinite(probeFunctionY) ? probeFunctionY : probePolynomialY
   const probeDecimals = Math.max(2, 2 - Math.floor(Math.log10(plane.xStep ?? 1)))
 
   const panPlot = useCallback((dx: number, dy: number) => {
-    setState(current => ({ ...current, view: panView(current.view, dx, dy) }))
+    setState(current => {
+      const view = panView(current.view, dx, dy)
+      return canUseView(view) ? { ...current, view } : current
+    })
   }, [])
 
   const zoomPlot = useCallback((factor: number, anchor?: Point, axis: ZoomAxis = 'both') => {
@@ -117,15 +227,13 @@ export default function TaylorSeriesExplorer() {
       const { xMin, xMax, yMin, yMax } = current.view
       const fixedPoint = anchor
         ? { x: clamp(anchor.x, xMin, xMax), y: clamp(anchor.y, yMin, yMax) }
-        : { x: (xMin + xMax) / 2, y: (yMin + yMax) / 2 }
+        : { x: xMin + (xMax - xMin) / 2, y: yMin + (yMax - yMin) / 2 }
       const nextView = zoomView(current.view, factor, fixedPoint, axis)
-      return sameView(current.view, nextView) ? current : { ...current, view: nextView }
+      return !canUseView(nextView) || sameView(current.view, nextView) ? current : { ...current, view: nextView }
     })
   }, [])
 
-  function selectExample(id: string) {
-    const selected = TAYLOR_EXAMPLES.find(preset => preset.id === id)
-    if (!selected) return
+  function showExample(selected: TaylorExample) {
     setOrderDraft(null)
     setState(current => {
       if (current.example.evaluate === Math.exp && selected.evaluate === Math.exp) {
@@ -139,6 +247,17 @@ export default function TaylorSeriesExplorer() {
         defaultView: selected.view,
       }
     })
+  }
+
+  function selectExample(id: string) {
+    setEditingCustomFunction(id === 'custom')
+    const selected = id === 'custom' ? customExample : TAYLOR_EXAMPLES.find(preset => preset.id === id)
+    if (selected && selected !== example) showExample(selected)
+  }
+
+  function applyCustomExample(selected: CustomTaylorExample) {
+    setCustomExample(selected)
+    showExample(selected)
   }
 
   function setOrder(value: number) {
@@ -179,15 +298,19 @@ export default function TaylorSeriesExplorer() {
                 <select
                   className="select"
                   id="taylor-example"
-                  value={example.id}
+                  value={editingCustomFunction ? 'custom' : example.id}
                   onChange={event => selectExample(event.target.value)}
                   aria-describedby={canCompareCenters ? 'taylor-center-hint' : undefined}
                 >
                   {TAYLOR_EXAMPLES.map(preset => <option key={preset.id} value={preset.id}>{preset.label}</option>)}
+                  <option value="custom">Custom function</option>
                 </select>
                 {canCompareCenters && (
                   <span className="helper-text" id="taylor-center-hint">Switch between the two exponential examples to compare centers at the same order and test point.</span>
                 )}
+              </div>
+              <div hidden={!editingCustomFunction}>
+                <CustomFunctionEditor applied={customExample} onApply={applyCustomExample} />
               </div>
               <div>
                 <div className="xp-param__head">
@@ -281,9 +404,12 @@ export default function TaylorSeriesExplorer() {
                 key={example.id}
                 plane={plane}
                 id="taylor-graph"
-                title={`${example.label} and its Taylor polynomial`}
+                title={example.kind === 'custom' ? example.source + ' and its Taylor polynomial' : example.label + ' and its Taylor polynomial'}
                 desc={`The dashed function curve and the solid Taylor polynomial through order ${order} meet at the expansion center, x equals ${center}. Drag to pan, scroll or use the buttons to zoom, and drag the blue handle to move the test point.`}
-                onPlotSelect={({ x }) => setProbeInput(String(clamp(roundTo(x, probeDecimals), plane.xMin, plane.xMax)))}
+                onPlotSelect={({ x }) => {
+                  const rounded = roundTo(x, probeDecimals)
+                  setProbeInput(String(clamp(Number.isFinite(rounded) ? rounded : x, plane.xMin, plane.xMax)))
+                }}
                 onPan={panPlot}
                 onZoom={zoomPlot}
                 wheelZoomSensitivity={0.0045}
@@ -335,9 +461,9 @@ export default function TaylorSeriesExplorer() {
               <div className="xp-plot-foot taylor-plot-foot">
                 <Legend
                   items={[
-                    { kind: 'parent', label: <Tex tex={`f(x) = ${example.functionTex}`} /> },
+                    { kind: 'parent', label: example.kind === 'custom' ? 'Custom function' : <Tex tex={'f(x) = ' + example.functionTex} /> },
                     { kind: 'transformed', label: <Tex tex={`P_{${order}}(x)`} /> },
-                    { kind: 'guide', label: <>Center <Tex tex={`x = ${center}`} /></> },
+                    { kind: 'guide', label: <>Center <Tex tex={'x = ' + centerTex} /></> },
                   ]}
                 />
                 <div className="xp-view-controls">
@@ -365,9 +491,9 @@ export default function TaylorSeriesExplorer() {
               <section className="xp-info-section">
                 <h3 className="xp-info-section__title">Taylor polynomial</h3>
                 <div className="xp-equation-strip xp-equation-strip--wrap">
-                  <Tex tex={`P_{${order}}(x) =`} />
+                  <Tex tex={'P_{' + order + '}(x) ' + polynomialRelation} />
                   {displayedPowers.map((power, index) => {
-                    const sign = terms[power].numerator < 0n ? '-' : '+'
+                    const sign = coefficients[power] < 0 ? '-' : '+'
                     const prefix = index === 0 ? (sign === '-' ? '-' : '') : `{}${sign}`
                     return (
                       <span key={power} className="xp-equation-strip__cell">
@@ -383,12 +509,17 @@ export default function TaylorSeriesExplorer() {
               </section>
               <section className="xp-info-section">
                 <h3 className="xp-info-section__title">Coefficient of the highlighted term</h3>
-                <Tex tex={`\\frac{${derivativeTex}}{${order}!} = ${coefficientTex}`} />
+                <Tex tex={'\\frac{' + derivativeTex + '}{' + order + '!} ' + coefficientRelation + ' ' + coefficientTex} />
                 <p className="xp-insights__note">{termDescription}</p>
               </section>
               <section className="xp-info-section">
                 <h3 className="xp-info-section__title">At the test point</h3>
-                <div className="xp-equation-strip" role="math" aria-label={`Function formula for ${example.label}`}>
+                <div
+                  className={example.kind === 'custom' ? 'xp-equation-strip taylor-custom-formula' : 'xp-equation-strip'}
+                  role="math"
+                  aria-label={example.kind === 'custom' ? 'Function formula: ' + example.source : 'Function formula for ' + example.label}
+                  tabIndex={example.kind === 'custom' ? 0 : undefined}
+                >
                   <Tex tex={`f(x) = ${example.functionTex}`} />
                 </div>
                 <div aria-live="polite" aria-atomic="true">
@@ -401,14 +532,14 @@ export default function TaylorSeriesExplorer() {
                   ))}
                   <div className="xp-info-row">
                     <span className="xp-info-row__label">Convergence interval</span>
-                    <span className="xp-info-row__value"><Tex tex={convergence.tex} /></span>
+                    <span className="xp-info-row__value">{convergence ? <Tex tex={convergence.tex} /> : 'Undetermined'}</span>
                   </div>
                   {hasProbe && domain && !functionDefined && (
                     <p className="xp-insights__note">
                       {domain.explanation} The polynomial still has a value here, and absolute error needs both values.
                     </p>
                   )}
-                  {hasProbe && <p className="xp-insights__note">{convergenceNote}</p>}
+                  {hasProbe && convergenceNote && <p className="xp-insights__note">{convergenceNote}</p>}
                 </div>
               </section>
             </section>
