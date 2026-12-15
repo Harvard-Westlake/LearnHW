@@ -19,7 +19,7 @@ Each model includes ↑/↓ price controls and six illustrated customers. Raisin
 
 Every lesson has an unnumbered example graph. Curves have generous click targets, keyboard support, and equivalent labeled buttons. Selecting a line highlights it and displays a concise explanation of its shape. MR includes separate before/after sales totals and an explicit new-sale revenue minus earlier-sales loss calculation. MC and ATC explanations highlight the cost minimum. These example prices and diagrams are illustrations, not company data. Switching between learning and practice preserves saved progress and pending drawing points.
 
-The full-width diagnosis screen offers pure competition, monopolistic competition, monopoly, and oligopoly. Correctly diagnosing a company opens a qualitative drawing canvas. Choose a colored D, MR, MC, or ATC tool and tap points. There are no axis numbers, coordinate forms, target dots, coordinate tables, or numerical results. Axes and equilibrium markers use symbolic labels. The optional field guide holds background explanations.
+The full-width diagnosis screen offers pure competition, monopolistic competition, monopoly, and oligopoly. Correctly diagnosing a company opens a qualitative drawing canvas. Choose a colored D, MR, MC, or ATC tool and tap points. There are no axis numbers, coordinate forms, target dots, coordinate tables, or numerical results. Axes and equilibrium markers use symbolic labels. Curve explanations in the four model lessons define each term before explaining its shape. Each lesson also explains quantity, price, economic profit, and the model’s assumptions.
 
 Before drawing, students must choose and place the axis labels: **Price / Cost / Revenue ($)** vertically and **Quantity (Q)** horizontally. Swapped labels and time labels receive specific feedback. Students can place labels using the large axis buttons or the graph itself, including keyboard controls. Curves remain locked until both labels are correct; the choices persist per company. The axes remain unnumbered.
 
@@ -59,3 +59,7 @@ The browser check completes all eight cases on desktop and phone layouts and che
 Learning checks cover visible entry points, all price controls, actual walking animations, customer destinations, rival price matching, reset, clickable and keyboard-selectable graph curves, brief MR calculations, reduced-motion behavior, phone layout, and preserving a partially drawn curve when changing views.
 
 Precision checks cover MR intercept and midpoint errors that passed the previous broad tolerance, exact alignment of accepted sketches, swapped/missing axis labels, per-company label persistence, and migration of earlier saved work.
+
+## Publishing
+
+Run `npm run build` to prepare the public files in `dist/`. The build includes only HTML, CSS, and browser modules; plans, tests, and local files are excluded. The Sites project is recorded in `.openai/hosting.json`. Publishing uses an isolated, ignored checkout in `.site-publish/`; development commits stay on `feature-branch`.

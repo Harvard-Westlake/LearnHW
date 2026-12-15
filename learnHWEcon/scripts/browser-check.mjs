@@ -56,7 +56,8 @@ try{
     await page.locator(`.line-explain-button[data-explain-line="${key}"]`).click();
     assert.equal(await page.locator(`.lesson-line[data-explain-line="${key}"]`).getAttribute('aria-pressed'),'true');
     assert.ok((await page.locator('#curve-explanation').innerText()).length>100);
-    if(key==='mr'){assert.match(await page.locator('.marginal-breakdown').innerText(),/\+\$3/);assert.match(await page.locator('.marginal-breakdown').innerText(),/−\$2/);assert.match(await page.locator('.marginal-breakdown').innerText(),/\+\$1/);}
+    assert.ok((await page.locator('.curve-definition').innerText()).length>40);
+    if(key==='mr'){assert.match(await page.locator('.curve-definition').innerText(),/change in total revenue.*one more unit/);assert.match(await page.locator('.marginal-breakdown').innerText(),/\+\$3/);assert.match(await page.locator('.marginal-breakdown').innerText(),/−\$2/);assert.match(await page.locator('.marginal-breakdown').innerText(),/\+\$1/);}
    }
    // SVG curves themselves support keyboard selection; buttons are not the only way in.
    const curve=page.locator('.lesson-line[data-explain-line="mc"]');await curve.focus();await page.keyboard.press('Enter');
@@ -82,7 +83,7 @@ try{
   assert.doesNotMatch(await page.locator('body').innerText(),/A LITTLE DETECTIVE WORK|Read between the lines\. Find the market power\. Build the graph\./);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   await page.screenshot({path:`/tmp/eight-companies-${mobile?'mobile':'desktop'}.png`,fullPage:true});
-  await page.getByRole('button',{name:'Field guide'}).click();assert.ok(await page.locator('#guide').isVisible());await page.getByRole('button',{name:'Close field guide'}).click();
+  assert.equal(await page.locator('#guide, #guide-open').count(),0);
   for(const [index,c] of companies.entries()){
    await page.locator(`[data-company="${c.id}"]`).click();assert.equal(await page.locator('.graph-panel').count(),0);
    assert.equal(await page.locator('[data-choice]').count(),4);assert.match(await page.locator('.story').innerText(),new RegExp(c.id==='land-o-lakes'?'Land O’Lakes':c.id==='sce'?'Edison':c.name));

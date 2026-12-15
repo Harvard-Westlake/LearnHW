@@ -241,8 +241,6 @@ function bind(){
     if(el.dataset.action==='review'){progress.current=null;pending=[];feedback=null;save();render();window.scrollTo({top:0,behavior:'smooth'});}
   });
 }
-document.querySelector('#guide-open').onclick=()=>document.querySelector('#guide').showModal();
-document.querySelector('#guide-close').onclick=()=>document.querySelector('#guide').close();
 render();
 
 function changeView(view){
