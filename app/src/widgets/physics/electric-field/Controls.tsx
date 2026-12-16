@@ -1,3 +1,4 @@
+import type { SceneSettings } from './sphereGeometry'
 import type { Dispatch } from 'react'
 import {
   MODEL_LABELS, sizeOf, chargeSliderExtent, type Exploration, type ExplorationAction, type Parameter,
@@ -21,9 +22,12 @@ function chargeDescription(model: Distribution): { label: string; hint: string }
   }
 }
 
-type Props = { state: Exploration; dispatch: Dispatch<ExplorationAction> }
+type Props = {
+  state: Exploration; dispatch: Dispatch<ExplorationAction>
+  sceneSettings: SceneSettings; onSceneSettings: (settings: SceneSettings) => void; onResetView: () => void
+}
 
-export default function Controls({ state, dispatch }: Props) {
+export default function Controls({ state, dispatch, sceneSettings, onSceneSettings, onResetView }: Props) {
   const { model, distance, drafts, errors } = state.models[state.selected]
   const charge = chargeDescription(model)
   const extent = chargeSliderExtent(model.charge.value / 1e-9)
@@ -65,17 +69,16 @@ export default function Controls({ state, dispatch }: Props) {
       </fieldset>
       <details>
         <summary>View settings</summary>
-        <fieldset disabled>
-          <legend className="sr-only">Scene settings available in a later phase</legend>
-          <label className="check"><input type="checkbox" defaultChecked />Electric field arrows</label>
-          <label className="check"><input type="checkbox" defaultChecked />Gaussian surface</label>
-          <label className="check"><input type="checkbox" defaultChecked />Charge signs (+ / −)</label>
-          <label className="check"><input type="checkbox" />Cutaway</label>
+        <fieldset>
+          <legend className="sr-only">Scene settings</legend>
+          {([['arrows', 'Electric field arrows'], ['gaussian', 'Gaussian surface'], ['signs', 'Charge signs (+ / −)'], ['cutaway', 'Cutaway']] as const).map(([key, label]) =>
+            <label className="check" key={key}><input type="checkbox" checked={sceneSettings[key]}
+              onChange={event => onSceneSettings({ ...sceneSettings, [key]: event.target.checked })} />{label}</label>)}
         </fieldset>
       </details>
       <div className="actions">
         <button className="primary" onClick={() => dispatch({ type: 'reset' })}>Reset all</button>
-        <button disabled>Reset view</button>
+        <button onClick={onResetView}>Reset view</button>
       </div>
     </section>
   )

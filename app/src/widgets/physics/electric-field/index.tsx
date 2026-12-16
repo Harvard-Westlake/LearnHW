@@ -1,5 +1,7 @@
 import { useReducer, useState } from 'react'
 import Controls from './Controls'
+import DistributionScene from './DistributionScene'
+import { DEFAULT_SCENE_SETTINGS, type SceneSettings } from './sphereGeometry'
 import { createExploration, explorationReducer, MODEL_LABELS } from './exploration'
 import { Tex } from '../../../components/tex'
 import FieldGraph from './FieldGraph'
@@ -24,8 +26,14 @@ function GaussLaw() {
 export default function ElectricFieldExplorer() {
   const [state, reduce] = useReducer(explorationReducer, undefined, createExploration)
   const [lockedAxes, setLockedAxes] = useState<GraphAxes | null>(null)
+  const [sceneSettings, setSceneSettings] = useState<SceneSettings>(DEFAULT_SCENE_SETTINGS)
+  const [resetView, setResetView] = useState(0)
   const dispatch = (action: ExplorationAction) => {
-    if (action.type === 'reset') setLockedAxes(null)
+    if (action.type === 'reset') {
+      setLockedAxes(null)
+      setSceneSettings(DEFAULT_SCENE_SETTINGS)
+      setResetView(value => value + 1)
+    }
     reduce(action)
   }
   const { model, distance, errors } = state.models[state.selected]
@@ -43,14 +51,15 @@ export default function ElectricFieldExplorer() {
           </div></header>
         <div className="workspace">
           <GaussLaw />
-          <Controls state={state} dispatch={dispatch} />
+          <Controls state={state} dispatch={dispatch} sceneSettings={sceneSettings}
+            onSceneSettings={setSceneSettings} onResetView={() => setResetView(value => value + 1)} />
           <div className="center-stack">
             <section className="panel scene-panel" aria-labelledby="ef-scene-heading">
               <div className="panel-head">
                 <h2 id="ef-scene-heading">Charge &amp; Gaussian surface</h2>
                 <span className="tag">{MODEL_LABELS[state.selected]} · {polarity}</span>
               </div>
-              <div className="ef-scene-blank" aria-hidden="true" />
+              <DistributionScene model={model} distance={distance} settings={sceneSettings} resetView={resetView} />
             </section>
             <FieldGraph model={model} distance={distance} error={errors.distance}
               lockedAxes={lockedAxes} onLock={setLockedAxes}
@@ -58,8 +67,7 @@ export default function ElectricFieldExplorer() {
           </div>
           <Results model={model} distance={distance} />
         </div>
-        <Teaching />
-        <footer className="ef-preview-note">Teaching content uses the fixed solid-sphere example (Q = +1 nC, R = 1 m, r = 1.5 m).</footer>
+        <Teaching model={model} distance={distance} />
       </div>
     </main>
   )

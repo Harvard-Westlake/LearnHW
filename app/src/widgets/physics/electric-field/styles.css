@@ -50,8 +50,17 @@
 .ef-page .panel.law-panel { padding: 12px 20px; }
 .ef-page .scene-panel { border: 2px solid var(--hw-brand-red); }
 .ef-page .panel-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 8px; }
-/* Keep this drawing space completely empty until visualization work begins. */
-.ef-page .ef-scene-blank { height: 340px; }
+.ef-page .ef-scene { height: 340px; position: relative; overflow: hidden; }
+.ef-page .ef-scene canvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+.ef-page .ef-scene canvas:active { cursor: grabbing; }
+.ef-page .ef-scene canvas:focus-visible { outline: 2px solid var(--hw-brand-red); outline-offset: -3px; }
+.ef-page .ef-scene-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.ef-page .ef-scene-label { color: #000; background: rgb(255 255 255 / 88%); padding: 1px 3px; font: 600 13px var(--hw-font-sans); white-space: nowrap; }
+.ef-page .ef-radius-label { color: var(--hw-brand-red); background: transparent; padding: 0; text-shadow: 0 0 3px white, 0 0 3px white; }
+.ef-page .ef-charge-sign { font-size: 19px; padding: 0 2px; background: transparent; }
+.ef-page .ef-scene-key, .ef-page .ef-scene-help { margin: 8px 0 0; }
+.ef-page .ef-scene-equation { margin-top: 16px; padding-top: 12px; border-top: 1px solid #ccc; container-type: inline-size; }
+.ef-page .ef-scene-equation .equation { font-size: clamp(12px, 4.2cqi, 18px); }
 .ef-page .small, .ef-page small { font-size: 14px; color: #4d4d4d; }
 .ef-page .tag { display: inline-block; background: #f2f0ec; padding: 4px 8px; font-size: 13px; }
 
@@ -112,8 +121,9 @@
 .ef-page .law-panel p:last-child { margin-bottom: 0; }
 .ef-page .teaching { margin-top: 24px; }
 .ef-page .teaching-grid { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 16px; }
+.ef-page .teaching-card { container-type: inline-size; }
+.ef-page .teaching-card .equation { font-size: clamp(12px, 4.5cqi, 19px); }
 .ef-page .teaching-card details p { max-width: none; }
-.ef-page .ef-preview-note { margin-top: 8px; font-size: 13px; color: #4d4d4d; }
 
 @media (max-width: 1100px) and (min-width: 761px) {
   .ef-page .workspace { grid-template-columns: 240px minmax(0, 1fr); grid-template-areas: '. law' 'controls main' 'results results'; }
@@ -127,7 +137,7 @@
   .ef-page .workspace { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'controls' 'law' 'main' 'results'; gap: 12px; }
   .ef-page .panel { padding: 16px; }
   .ef-page .graph { height: auto; }
-  .ef-page .ef-scene-blank { height: 280px; }
+  .ef-page .ef-scene { height: 280px; }
 }
 
 .ef-page .validation { color: #a30011; overflow-wrap: anywhere; }
