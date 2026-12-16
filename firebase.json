@@ -83,6 +83,10 @@
     ],
     "rewrites": [
       {
+        "source": "/molecule-builder",
+        "destination": "/index.html"
+      },
+      {
         "source": "/history",
         "destination": "/index.html"
       },

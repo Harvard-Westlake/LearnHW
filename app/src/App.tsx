@@ -15,6 +15,7 @@ import { CODE_WIDGETS, HISTORY_WIDGETS, HTCS_LESSON_WIDGETS, MATH_WIDGETS, STATS
 import HtcsLessons from './pages/HtcsLessons.tsx'
 import History from './history/History.tsx'
 import StyleGuide from './admin/StyleGuide.tsx'
+import MoleculeBuilder from './molecules/MoleculeBuilder.tsx'
 import MobileFullscreen from './pages/MobileFullscreen.tsx'
 
 // Lazy: keeps the wagmi/RainbowKit/viem bundle out of the main chunk. Only
@@ -126,8 +127,10 @@ function TopNav() {
 export default function App() {
   const { pathname } = useLocation()
   const hideChrome = (
-    (pathname.startsWith('/code/htcs-lessons/day') || pathname.startsWith('/teaching-resources/lessons/computer-science/day'))
-    && pathname.endsWith('-react')
+    pathname === '/molecule-builder' || (
+      (pathname.startsWith('/code/htcs-lessons/day') || pathname.startsWith('/teaching-resources/lessons/computer-science/day'))
+      && pathname.endsWith('-react')
+    )
   )
 
   return (
@@ -135,6 +138,7 @@ export default function App() {
       {!hideChrome ? <TopNav /> : null}
       <Routes>
         <Route path="/" element={<Home />} />
+        <Route path="molecule-builder" element={<MoleculeBuilder />} />
         <Route path="math" element={<Math />} />
         <Route path="math/overview" element={<Navigate to="/#subject-math" replace />} />
         <Route path="math/quadratic-explorer" element={lazyRoute(<QuadraticExplorer />)} />
@@ -169,6 +173,7 @@ export default function App() {
         <Route path="stats/:widget" element={<WidgetRoute widgets={STATS_WIDGETS} backTo="/stats" />} />
         <Route path="chem" element={<Chem />} />
         <Route path="chem/overview" element={<Navigate to="/#subject-chem" replace />} />
+        <Route path="chem/molecule-builder" element={<MoleculeBuilder />} />
         <Route path="chem/crystallization" element={<StaticEmbed title="Crystallization Explorer" src="/static/chem/crystallization/crystallization.html" />} />
         <Route path="econ" element={<Econ />} />
         <Route path="econ/overview" element={<Navigate to="/#subject-econ" replace />} />
