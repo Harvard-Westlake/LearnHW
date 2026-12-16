@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type DragEvent, type PointerEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type DragEvent, type PointerEvent } from 'react'
 import { useLocation } from 'react-router-dom'
 import { CATALOG } from './catalog'
 import { ELEMENTS, canExtendIonicGroup, components, connect, connectOverlappingAtoms, connectionKind, element, formula, ionicCharge, ionicFormulaUnit, ionicGroupCharge, isMetal, knownCompound, removeMolecule, restoreWorkspace, usedCapacity, type Atom, type Bond, type Element, type Workspace } from './model'
@@ -12,6 +12,13 @@ const DIRECTIONS = [
   [-1, 0], [-0.71, -0.71], [0, -1], [0.71, -0.71],
 ]
 type Selection = { type: 'atom' | 'bond'; id: string } | null
+type Lesson = 'water' | 'salt' | 'carbon-dioxide' | 'acetic-acid' | null
+const EXAMPLES = {
+  water: { title: 'Water', catalogName: 'Water', note: 'Two single covalent bonds: oxygen shares electrons with each hydrogen.', positions: [[130, 70], [55, 70], [205, 70]] },
+  salt: { title: 'Table salt', catalogName: 'Sodium chloride', note: 'A dashed ionic connection shows attraction between Na⁺ and Cl⁻. NaCl is a formula unit, not a separate molecule.', positions: [[75, 70], [185, 70]] },
+  'carbon-dioxide': { title: 'Carbon dioxide', catalogName: 'Carbon dioxide', note: 'Each oxygen makes a double covalent bond with carbon. Connect each pair twice using the open nodes.', positions: [[130, 70], [55, 70], [205, 70]] },
+  'acetic-acid': { title: 'Acetic acid', catalogName: 'Acetic acid', note: 'A bigger challenge: join CH₃ to a carbon with one double-bonded O and one O–H group.', positions: [[75, 70], [135, 70], [195, 32], [195, 108], [25, 70], [70, 22], [70, 118], [240, 108]] },
+} as const
 type Gesture =
   | { type: 'bond'; from: string; x: number; y: number }
   | { type: 'move'; x: number; y: number; positions: Map<string, { x: number; y: number }> }
@@ -39,14 +46,34 @@ function bondLines(a: Atom, b: Atom, bond: Bond) {
   return offsets.map(offset => ({ x1: a.x + ux * 30 + px * offset, y1: a.y + uy * 30 + py * offset, x2: b.x - ux * 30 + px * offset, y2: b.y - uy * 30 + py * offset }))
 }
 
+function ExampleDiagram({ lesson }: { lesson: Exclude<Lesson, null> }) {
+  const example = EXAMPLES[lesson]
+  const entry = CATALOG.find(item => item.name === example.catalogName)
+  if (!entry) return null
+  return <svg className="mb-example-diagram" viewBox="0 0 265 145" role="img" aria-label={`${example.title} bond diagram`}>
+    {entry.bonds.flatMap((bond, index) => {
+      const [x1, y1] = example.positions[bond.a]
+      const [x2, y2] = example.positions[bond.b]
+      const length = Math.hypot(x2 - x1, y2 - y1) || 1
+      const offsets = bond.order === 1 ? [0] : bond.order === 2 ? [-3, 3] : [-5, 0, 5]
+      return offsets.map((offset, line) => <line key={`${index}-${line}`} x1={x1 - (y2 - y1) / length * offset} y1={y1 + (x2 - x1) / length * offset} x2={x2 - (y2 - y1) / length * offset} y2={y2 + (x2 - x1) / length * offset} className={bond.kind === 'ionic' ? 'mb-example-ionic' : ''} />)
+    })}
+    {example.positions.map(([x, y], index) => <g key={index}><circle cx={x} cy={y} r="17" /><text x={x} y={y + 5} textAnchor="middle">{entry.symbols[index]}</text></g>)}
+  </svg>
+}
+
 export default function MoleculeBuilder() {
   const standalone = useLocation().pathname === '/molecule-builder'
   const [workspace, setWorkspace] = useState<Workspace>(() => restoreWorkspace(localStorage.getItem(STORAGE_KEY)))
   const [selected, setSelected] = useState<Selection>(null)
+  const [lesson, setLesson] = useState<Lesson>(null)
+  const [showChemistry, setShowChemistry] = useState(false)
   const [gesture, setGesture] = useState<Gesture>(null)
   const [pendingBond, setPendingBond] = useState<string | null>(null)
   const [notice, setNotice] = useState('Place an element, then drag a small open node to another atom to bond them.')
   const svgRef = useRef<SVGSVGElement>(null)
+  const chemistryButtonRef = useRef<HTMLButtonElement>(null)
+  const chemistryCloseRef = useRef<HTMLButtonElement>(null)
   const workspaceRef = useRef(workspace)
   const dragFrame = useRef<number | null>(null)
   const latestMove = useRef<{ gesture: Extract<Gesture, { type: 'move' }>; x: number; y: number } | null>(null)
@@ -67,6 +94,18 @@ export default function MoleculeBuilder() {
     document.title = 'Molecule Builder · Class Resources'
     return () => { document.title = previous }
   }, [])
+  useEffect(() => {
+    if (!showChemistry) return
+    chemistryCloseRef.current?.focus()
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setShowChemistry(false)
+        chemistryButtonRef.current?.focus()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [showChemistry])
 
   function point(event: { clientX: number; clientY: number }) {
     const matrix = svgRef.current?.getScreenCTM()
@@ -169,14 +208,33 @@ export default function MoleculeBuilder() {
     if (svgRef.current?.hasPointerCapture(event.pointerId)) svgRef.current.releasePointerCapture(event.pointerId)
   }
 
-  function removeAtom() {
-    if (selected?.type !== 'atom') return
-    const id = selected.id
-    setWorkspace(current => ({ atoms: current.atoms.filter(atom => atom.id !== id), bonds: current.bonds.filter(bond => bond.a !== id && bond.b !== id) }))
+  const deleteSelected = useCallback(() => {
+    if (!selected) return
+    if (selected.type === 'atom') {
+      const id = selected.id
+      setWorkspace(current => ({ atoms: current.atoms.filter(atom => atom.id !== id), bonds: current.bonds.filter(bond => bond.a !== id && bond.b !== id) }))
+      setNotice('Atom removed. Your workspace saves automatically.')
+    } else {
+      const id = selected.id
+      setWorkspace(current => ({ ...current, bonds: current.bonds.filter(bond => bond.id !== id) }))
+      setNotice('Bond removed. Both atoms remain in the workspace.')
+    }
     setSelected(null)
     setPendingBond(null)
-    setNotice('Atom removed. Your workspace saves automatically.')
-  }
+  }, [selected])
+
+  useEffect(() => {
+    if (!selected || showChemistry) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Delete' && event.key !== 'Backspace') return
+      if (event.defaultPrevented || event.repeat || event.altKey || event.ctrlKey || event.metaKey) return
+      if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable]')) return
+      event.preventDefault()
+      deleteSelected()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [selected, showChemistry, deleteSelected])
 
   function removeSelectedMolecule() {
     if (selected?.type !== 'atom') return
@@ -187,15 +245,6 @@ export default function MoleculeBuilder() {
     setNotice('Molecule removed. Other models remain in the workspace.')
   }
 
-  function unbond() {
-    if (selected?.type !== 'bond') return
-    const id = selected.id
-    setWorkspace(current => ({ ...current, bonds: current.bonds.filter(bond => bond.id !== id) }))
-    setSelected(null)
-    setPendingBond(null)
-    setNotice('Bond removed. Both atoms remain in the workspace.')
-  }
-
   const selectedAtom = selected?.type === 'atom' ? workspace.atoms.find(atom => atom.id === selected.id) : null
   const selectedBond = selected?.type === 'bond' ? workspace.bonds.find(bond => bond.id === selected.id) : null
   const selectedIsIon = !!selectedAtom && workspace.bonds.some(bond => bond.kind === 'ionic' && (bond.a === selectedAtom.id || bond.b === selectedAtom.id))
@@ -203,6 +252,32 @@ export default function MoleculeBuilder() {
   const hasOpenBond = !!selectedAtom && usedCapacity(selectedAtom.id, workspace.bonds) < element(selectedAtom.symbol).capacity
   const compatibleSymbols = new Set(hasOpenBond && selectedAtom ? ELEMENTS.filter(item => connectionKind(selectedAtom, item)).map(item => item.symbol) : [])
   const groups = components(workspace)
+  const hasExample = !!lesson && groups.some(group => knownCompound(group, workspace.bonds)?.name === EXAMPLES[lesson].catalogName)
+  const hasAtoms = (symbol: string, count: number) => workspace.atoms.filter(atom => atom.symbol === symbol).length >= count
+  const lessonSteps = lesson === 'water'
+    ? [
+      { done: hasAtoms('O', 1), text: 'Add one oxygen (O) from the table.' },
+      { done: hasAtoms('H', 2), text: 'Add two hydrogens (H).' },
+      { done: hasExample, text: 'Drag each H onto the O to make two single covalent bonds.' },
+    ]
+    : lesson === 'salt'
+      ? [
+        { done: hasAtoms('Na', 1), text: 'Add one sodium (Na).' },
+        { done: hasAtoms('Cl', 1), text: 'Add one chlorine (Cl).' },
+        { done: hasExample, text: 'Drag one ion onto the other to connect them.' },
+      ]
+      : lesson === 'carbon-dioxide'
+        ? [
+          { done: hasAtoms('C', 1) && hasAtoms('O', 2), text: 'Add one carbon (C) and two oxygens (O).' },
+          { done: hasExample, text: 'Connect each O to C twice to make two double bonds.' },
+        ]
+        : lesson === 'acetic-acid'
+          ? [
+            { done: hasAtoms('C', 2) && hasAtoms('O', 2) && hasAtoms('H', 4), text: 'Add two C, two O, and four H atoms.' },
+            { done: hasExample, text: 'Follow the diagram: CH₃–C(=O)–O–H.' },
+          ]
+      : []
+  const lessonComplete = lessonSteps.length > 0 && lessonSteps.every(step => step.done)
 
   return <main className="page mb-page">
     <div className="container container--wide mb-layout">
@@ -217,10 +292,9 @@ export default function MoleculeBuilder() {
       <aside className="panel mb-guide" aria-label="How to build instructions">
         <details className="mb-guide-details">
           <summary>How to build</summary>
-          <ol><li>Drag an element from the table into the workspace, or tap it to add it near the center.</li><li>Drag one atom onto another to connect them, or drag an open node to another atom. Repeat a node connection for a double or triple covalent bond. Ionic connections use charge balance instead of bond order.</li><li>Select an atom to remove it or its whole model. Select a bond and use Unbond to remove that connection while keeping both atoms.</li></ol>
+          <ol><li>Drag or tap an element to add it.</li><li>Drag atoms together to connect them. Drag an open node for a covalent bond; repeat for a double or triple bond.</li><li>Select an atom or bond to remove or unbond it. Delete and Backspace also work.</li></ol>
           <div className="mb-legend"><span className="mb-legend-line" /> Covalent bond</div>
-          <div className="mb-legend"><span className="mb-legend-line mb-legend-line--ionic" /> Ionic connection with charge markers</div>
-          <p>Ionic formulas give the simplest ratio of ions in a crystal. Where an ionic connection is available, drag another ion onto the model to extend this teaching diagram.</p>
+          <div className="mb-legend"><span className="mb-legend-line mb-legend-line--ionic" /> Ionic connection</div>
         </details>
       </aside>
       <aside className="panel mb-selection" aria-label="Selection">
@@ -232,6 +306,23 @@ export default function MoleculeBuilder() {
           <p>{selectedBond.kind === 'ionic' ? 'Ionic connection' : `${selectedBond.order === 1 ? 'Single' : selectedBond.order === 2 ? 'Double' : 'Triple'} covalent bond`}</p>
         </> : <p>No atom or bond selected.</p>}
         {selectedAtom && <p className="mb-compatibility-note">{selectedIsIon ? selectedIonCanExtend ? 'This ion has no covalent bond nodes. Drag another compatible atom onto it to extend the ionic diagram.' : 'This ion has no available connections in this builder.' : hasOpenBond ? 'Highlighted elements can bond with this atom in this builder.' : 'This atom has no open bond positions in this builder.'}</p>}
+      </aside>
+      <aside className="panel mb-lesson" aria-label="Molecule ideas">
+        <h2 className="h5">Molecule ideas</h2>
+        <p>Choose an example to see its bonds and build it yourself.</p>
+        <div className="mb-lesson-choices">
+          {(Object.keys(EXAMPLES) as Exclude<Lesson, null>[]).map(id => {
+            const example = EXAMPLES[id]
+            const formula = CATALOG.find(item => item.name === example.catalogName)?.formula
+            return <button key={id} type="button" className="btn btn--outline btn--sm" aria-pressed={lesson === id} onClick={() => setLesson(current => current === id ? null : id)}>{example.title} · {formula}</button>
+          })}
+        </div>
+        {lesson && <div className="mb-lesson-detail">
+          <ExampleDiagram lesson={lesson} />
+          <p>{EXAMPLES[lesson].note}</p>
+          <ol>{lessonSteps.map((step, index) => <li key={index} className={step.done ? 'mb-lesson-done' : ''} aria-current={!step.done && lessonSteps.slice(0, index).every(previous => previous.done) ? 'step' : undefined}>{step.text}</li>)}</ol>
+          {lessonComplete && <p className="mb-lesson-success" role="status">You built {EXAMPLES[lesson].catalogName.toLowerCase()}! Look for its name under the model.</p>}
+        </div>}
       </aside>
       </div>
 
@@ -251,16 +342,18 @@ export default function MoleculeBuilder() {
       </aside>
 
       <section className="panel mb-workspace-panel" aria-label="Molecule workspace">
+        <div className="mb-workspace-title"><h2 className="h5">Workspace</h2><button ref={chemistryButtonRef} type="button" className="btn btn--outline btn--sm" aria-controls="mb-chemistry-panel" aria-expanded={showChemistry} onClick={() => setShowChemistry(current => !current)}>Learn the chemistry</button></div>
         <div className="mb-panel-heading mb-workspace-top">
-          <div><h2 className="h5">Workspace</h2><p className="muted">Drag an atom to move its model. Select a bond to unbond its atoms.</p></div>
+          <p className="muted">Drag to move. Delete or Backspace removes the selection.</p>
           <div className="mb-actions">
-            {selectedBond ? <button type="button" className="btn btn--outline btn--sm" onClick={unbond}>Unbond</button> : <>
-              <button type="button" className="btn btn--outline btn--sm" disabled={!selectedAtom} onClick={removeAtom}>Remove atom</button>
+            {selectedBond ? <button type="button" className="btn btn--outline btn--sm" onClick={deleteSelected}>Unbond</button> : <>
+              <button type="button" className="btn btn--outline btn--sm" disabled={!selectedAtom} onClick={deleteSelected}>Remove atom</button>
               <button type="button" className="btn btn--outline btn--sm" disabled={!selectedAtom} onClick={removeSelectedMolecule}>Remove molecule</button>
             </>}
             <button type="button" className="btn btn--ghost btn--sm" disabled={!workspace.atoms.length} onClick={() => { if (window.confirm('Clear every model from this workspace?')) { setWorkspace({ atoms: [], bonds: [] }); setSelected(null); setNotice('Workspace cleared.') } }}>Clear all</button>
           </div>
         </div>
+        <div className="mb-canvas-wrap">
         <svg ref={svgRef} className="mb-canvas" viewBox="0 0 1000 600" role="img" aria-label="Interactive molecule workspace" onDragOver={event => event.preventDefault()} onDrop={onDrop} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp} onPointerDown={() => setSelected(null)}>
           <defs><pattern id="mb-grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="#e8e8e8" strokeWidth="1" /></pattern></defs>
           <rect width="1000" height="600" fill="url(#mb-grid)" />
@@ -299,6 +392,15 @@ export default function MoleculeBuilder() {
           })}
           {gesture?.type === 'bond' && (() => { const atom = workspace.atoms.find(item => item.id === gesture.from)!; return <line className="mb-drag-line" x1={atom.x} y1={atom.y} x2={gesture.x} y2={gesture.y} /> })()}
         </svg>
+        <section id="mb-chemistry-panel" className="mb-chemistry-panel" role="region" aria-labelledby="mb-chemistry-heading" hidden={!showChemistry}>
+          <div className="mb-chemistry-heading"><h3 id="mb-chemistry-heading">Learn the chemistry</h3><button ref={chemistryCloseRef} type="button" className="btn btn--outline btn--sm" onClick={() => { setShowChemistry(false); chemistryButtonRef.current?.focus() }}>Close</button></div>
+          <p>Atoms bond through interactions involving their outer electrons. This builder shows two common types:</p>
+          <h4>Covalent bonds</h4>
+          <p>Atoms share pairs of electrons. One solid line shows one shared pair. Atoms can also share two or three pairs, making double or triple bonds shown with two or three lines.</p>
+          <h4>Ionic connections</h4>
+          <p>When electrons move from one atom to another, the atoms become positively and negatively charged ions. Opposite charges attract; the dashed line shows this attraction, not a shared pair. Ionic crystals are repeating arrangements of ions. If an ion in your diagram still has an available connection, you can drag another compatible ion onto it to extend that arrangement in this builder.</p>
+        </section>
+        </div>
         <div className="mb-status" role="status">{notice}</div>
       </section>
       </div>

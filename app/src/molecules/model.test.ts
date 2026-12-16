@@ -180,7 +180,8 @@ describe('molecule builder chemistry boundaries', () => {
   })
 
   it('matches every catalog structure without exceeding the teaching model capacities', () => {
-    expect(CATALOG.length).toBeGreaterThan(40)
+    expect(CATALOG.length).toBeGreaterThanOrEqual(100)
+    expect(new Set(CATALOG.map(item => item.name)).size).toBe(CATALOG.length)
     for (const item of CATALOG) {
       const atoms = item.symbols.map((symbol, index) => atom(String(index), symbol))
       const bonds = item.bonds.map((bond, index) => ({ id: String(index), a: String(bond.a), b: String(bond.b), kind: bond.kind, order: bond.order }))
