@@ -1,7 +1,7 @@
 import { Tex } from '../../../components/tex'
 import { MODEL_LABELS, sizeOf } from './exploration'
 import { formatNumber } from './graph'
-import { calculate, type Distribution, type DistributionKind } from './physics'
+import { calculate, VACUUM_PERMITTIVITY, type Distribution, type DistributionKind } from './physics'
 
 type DerivationContent = {
   introduction: string
@@ -78,9 +78,20 @@ function Equation({ tex }: { tex: string }) {
   return <div className="equation"><Tex tex={tex} display /></div>
 }
 
+// Scientific notation keeps SI substitutions readable even for tiny charges.
+function siNumber(value: number): string {
+  if (value === 0) return '0'
+  const [coefficient, exponent] = value.toExponential(3).split('e')
+  return `${coefficient}\\times10^{${Number(exponent)}}`
+}
+
 function CurrentExample({ model, distance }: { model: Distribution; distance: number }) {
   const result = calculate(model, distance)
   const size = sizeOf(model)
+  const fraction = model.kind === 'spherical-shell' ? (distance < size ? '0' : '1')
+    : distance >= size ? '1'
+      : String.raw`\left(\frac{${siNumber(distance)}}{${siNumber(size)}}\right)^{${model.kind === 'solid-sphere' ? 3 : model.kind === 'solid-cylinder' ? 2 : 1}}`
+  const component = model.kind === 'slab' ? 'E_{\\perp}' : 'E_r'
   const region = distance === 0 ? model.kind === 'slab' ? 'at the midplane' : model.kind === 'solid-cylinder' ? 'on the axis' : 'at the center'
     : distance < size ? 'inside' : distance === size ? 'at the material boundary' : 'outside'
   return <>
@@ -88,6 +99,15 @@ function CurrentExample({ model, distance }: { model: Distribution; distance: nu
     <p>For {MODEL_LABELS[model.kind].toLowerCase()}, Q = {formatNumber(model.charge.value / 1e-9, true)} nC,
       {' '}{model.kind === 'slab' ? 'a' : 'R'} = {formatNumber(size)} m, and r = {formatNumber(distance)} m,
       {' '}the observation is {region}. {model.kind === 'solid-cylinder' ? 'Use L = 1 m.' : model.kind === 'slab' ? 'Use A = 1 m² per face.' : ''}</p>
+    <p>Substitute SI values: <Tex tex={String.raw`Q=${siNumber(model.charge.value)}\,\mathrm C`} />,
+      {' '}<Tex tex={String.raw`\varepsilon_0\approx ${siNumber(VACUUM_PERMITTIVITY)}\,\mathrm{F/m}`} />.
+      {' '}The charge fraction f is dimensionless; distances in the ratio below are in meters. Rounded substitutions give:</p>
+    <Equation tex={String.raw`\begin{gathered}f=${fraction}\\[6pt]Q_{\mathrm{enc}}=(${siNumber(model.charge.value)}\,\mathrm C)f\\[6pt]\approx ${siNumber(result.enclosedCharge)}\,\mathrm C\end{gathered}`} />
+    {distance === 0
+      ? <p>At zero distance use symmetry: E = 0 and Φ_E = 0. Use this limit rather than a degenerate Gaussian surface.</p>
+      : <Equation tex={String.raw`\begin{gathered}${component}=\frac{Q_{\mathrm{enc}}}{\varepsilon_0 A_{\mathrm{flux}}}\\[6pt]\approx\frac{${siNumber(result.enclosedCharge)}}{(${siNumber(VACUUM_PERMITTIVITY)})(${siNumber(result.gaussianFluxArea)})}\,\mathrm{N/C}\\[6pt]\approx ${siNumber(result.signedField)}\,\mathrm{N/C}\end{gathered}`} />}
+    <Equation tex={String.raw`\begin{gathered}\Phi_E=\frac{Q_{\mathrm{enc}}}{\varepsilon_0}\\[6pt]\approx\frac{${siNumber(result.enclosedCharge)}}{${siNumber(VACUUM_PERMITTIVITY)}}\,\mathrm{N\,m^2/C}\\[6pt]\approx ${siNumber(result.flux)}\,\mathrm{N\,m^2/C}\end{gathered}`} />
+    <p><Tex tex={String.raw`A_{\mathrm{flux}}`} /> is the contributing Gaussian area in m²: {model.kind === 'solid-cylinder' ? '2πrL; end caps contribute zero.' : model.kind === 'slab' ? '2A, the sum of the two faces; side walls contribute zero.' : '4πr².'}</p>
     <p>The enclosed charge is {formatNumber(result.enclosedCharge / 1e-9, true)} nC.
       {' '}The field magnitude is {formatNumber(result.fieldMagnitude)} N/C;
       {' '}its signed {model.kind === 'slab' ? 'normal' : 'radial'} component is {formatNumber(result.signedField, true)} N/C.

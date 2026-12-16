@@ -1,13 +1,18 @@
 import { Tex } from '../../../components/tex'
 import { MODEL_LABELS } from './exploration'
-import type { Distribution } from './physics'
+import { calculate, defaultDistribution, type Distribution } from './physics'
+import { formatNumber } from './graph'
 import Derivation from './Derivation'
+import ConceptualPrompts from './ConceptualPrompts'
 
 function DistancePrompt({ model }: { model: Distribution }) {
   const cylinder = model.kind === 'solid-cylinder'
   const slab = model.kind === 'slab'
   const shell = model.kind === 'spherical-shell'
   const factor = slab ? 'unchanged' : cylinder ? 'one half as large' : 'one quarter as large'
+  const exampleModel = defaultDistribution(model.kind)
+  const near = calculate(exampleModel, 1.5)
+  const far = calculate(exampleModel, 3)
   const fieldComparison = slab
     ? String.raw`E(2r)=\frac{|Q|}{2\varepsilon_0 A}=E(r)`
     : cylinder
@@ -36,6 +41,12 @@ function DistancePrompt({ model }: { model: Distribution }) {
       <h4>3. Combine the signed field and area</h4>
       <p>The field and contributing-area changes cancel. Both surfaces enclose the same Q{cylinder ? ' in the fixed 1 m length' : slab ? ' in the fixed 1 m² column' : ''}, so Gauss’s law gives the same signed flux Q/ε₀.</p>
       <div className="equation"><Tex tex={fluxComparison} display /></div>
+      <p>Worked example (independent of your current controls): Q = +1 nC = 10⁻⁹ C,
+        {' '}{slab ? 'a' : 'R'} = 1 m{cylinder ? ', L = 1 m' : slab ? ', A = 1 m²' : ''}.
+        {' '}At r = 1.5 m, E = {formatNumber(near.fieldMagnitude)} N/C; at 2r = 3 m,
+        {' '}E = {formatNumber(far.fieldMagnitude)} N/C.
+        {' '}The contributing area changes from {formatNumber(near.gaussianFluxArea)} m² to {formatNumber(far.gaussianFluxArea)} m².
+        {' '}Both surfaces enclose +1 nC and have signed flux +{formatNumber(near.flux)} N·m²/C.</p>
       <h4>4. Check the assumption</h4>
       <p>This comparison assumes both distances are outside. {shell ? 'If both Gaussian spheres are inside the shell, both field and flux are zero. Crossing the charged surface changes the enclosed charge and requires the two different branches.' : `If both distances are inside the charged material, doubling r doubles the field magnitude, while enclosed charge and flux grow by a factor of ${slab ? '2' : cylinder ? '4' : '8'}. Crossing the material boundary requires using the interior formula at one distance and the exterior formula at the other.`}</p>
     </details>
@@ -57,6 +68,7 @@ export default function Teaching({ model, distance }: { model: Distribution; dis
         <h3 id="ef-prompt-heading">Think about it</h3>
         <DistancePrompt model={model} />
       </section>
+      <ConceptualPrompts kind={model.kind} />
     </div>
   </section>
 }

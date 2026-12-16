@@ -6,6 +6,7 @@ import type { Distribution } from './physics'
 import { disposeScene, type SceneSettings } from './sphereGeometry'
 import { buildDistribution, distributionExtent } from './distributionGeometry'
 import SceneEquation from './SceneEquation'
+import FallbackScene from './FallbackScene'
 
 type Props = {
   model: Distribution
@@ -22,6 +23,7 @@ export default function DistributionScene({ model, distance, settings, resetView
   const runtime = useRef<ReturnType<typeof createScene> | null>(null)
   const [unavailable, setUnavailable] = useState(false)
   useEffect(() => {
+    if (unavailable) return
     const element = host.current!
     const failed = () => setUnavailable(true)
     try {
@@ -30,7 +32,7 @@ export default function DistributionScene({ model, distance, settings, resetView
       failed()
     }
     return () => { runtime.current?.dispose(); runtime.current = null }
-  }, [])
+  }, [unavailable])
   useEffect(() => {
     runtime.current?.update(model, distance, settings)
   }, [model, distance, settings])
@@ -41,13 +43,16 @@ export default function DistributionScene({ model, distance, settings, resetView
   const name = model.kind === 'slab' ? 'Infinite slab' : model.kind === 'solid-cylinder' ? 'Infinite solid cylinder' : shell ? 'Thin spherical shell' : 'Uniform solid sphere'
   const description = `${name}: ${model.kind === 'slab' ? 'half-thickness' : 'radius'} ${size} m. Observation distance ${distance} m, ${distance < size ? 'inside' : distance === size ? 'at the material boundary' : 'outside'}. ${distance === 0 ? 'The field is zero by symmetry.' : model.charge.value === 0 ? 'Zero charge; no field arrows or charge signs.' : shell && distance < size ? 'Inside the shell the field is zero.' : model.charge.value > 0 ? 'Positive charge; field points outward.' : 'Negative charge; field points inward.'}`
   return <>
-    <div className="ef-scene" ref={host} aria-label={description} role="group" />
-    {unavailable && <p role="status" className="small">3D rendering is unavailable. Controls, results, and the field graph remain available.</p>}
-    <p className="small ef-scene-help" id="ef-camera-help">Drag to rotate · scroll or pinch to zoom · arrow keys to rotate · + / − to zoom.</p>
+    <div className="ef-scene" ref={host} aria-label={description} role="group" hidden={unavailable} />
+    {unavailable && <>
+      <p role="status" className="small">3D rendering is unavailable or its context was lost. This live 2D cross-section uses the same physics; controls, results, graph, and teaching content remain available.</p>
+      <FallbackScene model={model} distance={distance} settings={settings} />
+    </>}
+    {!unavailable && <p className="small ef-scene-help" id="ef-camera-help">Drag to rotate · scroll or pinch to zoom · arrow keys to rotate · + / − to zoom.</p>}
     <p className="small ef-scene-key">Red lines: {model.kind === 'slab' ? 'half-thickness a' : 'radius R'} and observation distance r · black: charged material · gold dashed: Gaussian surface · blue: field at several distances, including r where nonzero. Signs represent uniform charge, not individual particles.</p>
     <p className="small">Arrow length = 0.32 × object size × log₁₀(1 + 9 |E| / Eₘₐₓ), where Eₘₐₓ is the largest sampled magnitude in this view. Lengths are compressed for comparison within this view; they rescale after edits. Zero-field samples have no arrows. Object size means {model.kind === 'slab' ? 'half-thickness a' : 'radius R'}.</p>
-    {settings.cutaway && <p className="small">Cutaway: {model.kind === 'slab' ? 'the front half of the displayed slab is removed' : 'a fixed quarter of the material is removed'}. {shell ? 'The opening shows the empty interior; the shell has no solid cross-section.' : 'Gray cross-sections show charged material.'} This is a viewing aid; charge, field calculations, and the full Gaussian surface are unchanged. Rotate to inspect the opening.</p>}
-    {infinite && <p className="small"><strong>{name} · truncated display.</strong> Black continuation arrows indicate material extending to infinity{model.kind === 'slab' ? ' in both directions within its plane' : ' along the axis'}. Rendered edges introduce no physical end effects. {model.kind === 'slab' ? 'The Gaussian pillbox is centered on the midplane, with faces at ±r and area 1 m² per face.' : 'The coaxial Gaussian cylinder is centered on the axis and has length 1 m, with ends at ±0.5 m.'}</p>}
+    {!unavailable && settings.cutaway && <p className="small">Cutaway: {model.kind === 'slab' ? 'the front half of the displayed slab is removed' : 'a fixed quarter of the material is removed'}. {shell ? 'The opening shows the empty interior; the shell has no solid cross-section.' : 'Gray cross-sections show charged material.'} This is a viewing aid; charge, field calculations, and the full Gaussian surface are unchanged. Rotate to inspect the opening.</p>}
+    {infinite && <p className="small"><strong>{name} · truncated display.</strong> {unavailable && model.kind === 'solid-cylinder' ? 'Material extends infinitely out of the cross-section' : 'Black continuation arrows indicate material extending to infinity'}{model.kind === 'slab' ? ' in both directions within its plane' : ' along the axis'}. Rendered edges introduce no physical end effects. {model.kind === 'slab' ? 'The Gaussian pillbox is centered on the midplane, with faces at ±r and area 1 m² per face.' : 'The coaxial Gaussian cylinder is centered on the axis and has length 1 m, with ends at ±0.5 m.'}</p>}
     {shell && <p className="small">Charge lies only on the thin shell surface; its interior is empty. The concentric gold sphere is a mathematical Gaussian surface.</p>}
     {distance === 0 && <p className="small" role="status">At r = 0 {model.kind === 'slab' ? 'the pillbox faces coincide on the midplane' : model.kind === 'solid-cylinder' ? 'the Gaussian cylinder collapses onto its axis' : 'the Gaussian sphere collapses to the center'}; no finite Gaussian surface is drawn. Arrows at other distances may remain visible. The field is zero by symmetry.</p>}
     {distance === size && <p className="small">At r = {model.kind === 'slab' ? 'a' : 'R'} the {model.kind === 'slab' ? 'pillbox faces coincide with the slab faces' : model.kind === 'solid-cylinder' ? 'Gaussian side wall coincides with the material side wall' : 'material and Gaussian boundaries coincide'}. Solid black outlines identify material; gold dashes identify the mathematical Gaussian surface.</p>}
@@ -87,8 +92,14 @@ function createScene(host: HTMLDivElement, failed: () => void) {
   scene.add(content)
   const render = () => {
     if (lost) return
-    renderer.render(scene, camera)
-    labels.render(scene, camera)
+    try {
+      renderer.render(scene, camera)
+      labels.render(scene, camera)
+    } catch {
+      // Stop rendering immediately; React switches to SVG and disposes this runtime.
+      lost = true
+      failed()
+    }
   }
   const resize = () => {
     const width = Math.max(host.clientWidth, 1), height = Math.max(host.clientHeight, 1)

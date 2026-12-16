@@ -54,6 +54,14 @@
 .ef-page .ef-scene canvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
 .ef-page .ef-scene canvas:active { cursor: grabbing; }
 .ef-page .ef-scene canvas:focus-visible { outline: 2px solid var(--hw-brand-red); outline-offset: -3px; }
+.ef-page .ef-fallback { display: block; width: 100%; height: auto; max-height: 360px; background: white; }
+.ef-page .ef-fallback text { font: 400 17px var(--hw-font-sans); fill: #000; }
+.ef-page .ef-fallback .ef-fallback-heading { font-weight: 600; }
+.ef-page .ef-fallback-signs text { font-size: 22px; }
+.ef-page .ef-fallback-measurements text { fill: #da0016; font-weight: 600; }
+.ef-page .ef-fallback-signs text, .ef-page .ef-fallback-measurements text {
+  paint-order: stroke; stroke: white; stroke-width: 3px; stroke-linejoin: round;
+}
 .ef-page .ef-scene-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .ef-page .ef-scene-label { color: #000; background: rgb(255 255 255 / 88%); padding: 1px 3px; font: 600 13px var(--hw-font-sans); white-space: nowrap; }
 .ef-page .ef-radius-label { color: var(--hw-brand-red); background: transparent; padding: 0; text-shadow: 0 0 3px white, 0 0 3px white; }
@@ -138,6 +146,7 @@
   .ef-page .panel { padding: 16px; }
   .ef-page .graph { height: auto; }
   .ef-page .ef-scene { height: 280px; }
+  .ef-page .ef-fallback text { font-size: 22px; }
 }
 
 .ef-page .validation { color: #a30011; overflow-wrap: anywhere; }
