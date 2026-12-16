@@ -68,7 +68,7 @@
 .ef-page .ef-charge-sign { font-size: 19px; padding: 0 2px; background: transparent; }
 .ef-page .ef-scene-key, .ef-page .ef-scene-help { margin: 8px 0 0; }
 .ef-page .ef-scene-equation { margin-top: 16px; padding-top: 12px; border-top: 1px solid #ccc; container-type: inline-size; }
-.ef-page .ef-scene-equation .equation { font-size: clamp(12px, 4.2cqi, 18px); }
+.ef-page .ef-scene-equation .equation { font-size: clamp(16px, 4.2cqi, 18px); }
 .ef-page .small, .ef-page small { font-size: 14px; color: #4d4d4d; }
 .ef-page .tag { display: inline-block; background: #f2f0ec; padding: 4px 8px; font-size: 13px; }
 
@@ -102,14 +102,19 @@
 .ef-page summary { cursor: pointer; min-height: 44px; padding: 12px 0; font-weight: 600; }
 .ef-page summary:focus-visible { outline: 3px solid var(--hw-brand-red); outline-offset: 3px; }
 .ef-page .check { display: flex; gap: 10px; align-items: center; min-height: 44px; font-weight: 400; }
-.ef-page .check input { accent-color: var(--hw-brand-red); width: 18px; height: 18px; }
+.ef-page .check input { accent-color: var(--hw-brand-red); width: 18px; height: 18px; flex: 0 0 auto; }
+.ef-page .check { cursor: pointer; }
+.ef-page :is(button, input[type='checkbox'], input[type='range']):focus-visible {
+  outline: 2px solid var(--hw-brand-red); outline-offset: 3px; box-shadow: none;
+}
 .ef-page .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .ef-page button { padding: 10px 14px; min-height: 44px; border: 1px solid var(--hw-brand-red); background: white; color: var(--hw-brand-red); font-weight: 600; }
 .ef-page .actions button:enabled { cursor: pointer; }
 .ef-page button.primary { background: var(--hw-brand-red); color: white; }
 .ef-page button:disabled { cursor: default; opacity: 1; }
 
-.ef-page .graph { display: block; width: 100%; height: 260px; }
+/* Plot coordinates reflow with the panel while text stays at a readable size. */
+.ef-page .graph { display: block; width: 100%; height: auto; }
 .ef-page .graph text { fill: black; font: 14px var(--hw-font-sans); }
 .ef-page .legend { display: flex; gap: 4px 12px; flex-wrap: wrap; margin: 0; padding: 6px 0 0; background: transparent; border-radius: 0; border-top: 1px solid var(--hw-border); font-size: 13px; }
 .ef-page .legend span { display: inline-flex; align-items: center; gap: 6px; }
@@ -130,11 +135,15 @@
 .ef-page .teaching { margin-top: 24px; }
 .ef-page .teaching-grid { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 16px; }
 .ef-page .teaching-card { container-type: inline-size; }
-.ef-page .teaching-card .equation { font-size: clamp(12px, 4.5cqi, 19px); }
+.ef-page .teaching-card .equation { font-size: clamp(16px, 4.5cqi, 19px); }
 .ef-page .teaching-card details p { max-width: none; }
 
 @media (max-width: 1100px) and (min-width: 761px) {
   .ef-page .workspace { grid-template-columns: 240px minmax(0, 1fr); grid-template-areas: '. law' 'controls main' 'results results'; }
+  .ef-page .results-panel { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 20px; }
+  .ef-page .results-panel > :is(.panel-head, .small, .tag) { grid-column: 1 / -1; }
+  .ef-page .results-panel > .tag { justify-self: start; }
+  .ef-page .metric { border-bottom: 0; padding-bottom: 0; }
 }
 @media (max-width: 760px) {
   /* The shared header has a fixed three-column inline layout. Allow its links
@@ -151,10 +160,21 @@
 
 .ef-page .validation { color: #a30011; overflow-wrap: anywhere; }
 .ef-page input[aria-invalid="true"] { border-color: #a30011; }
-.ef-page input[type="range"] { min-height: 32px; }
+.ef-page input[type="range"] { min-height: 44px; touch-action: pan-y; }
 
-.ef-page .graph { touch-action: none; cursor: crosshair; }
+.ef-page .graph { touch-action: pan-y; cursor: crosshair; }
 .ef-page .graph:focus-visible { outline: 2px solid var(--hw-brand-red); outline-offset: 3px; }
 .ef-page .graph-tools button { cursor: pointer; min-height: 44px; }
 .ef-page .graph-status { margin-top: 8px; }
 .ef-page .metric-value { overflow-wrap: anywhere; }
+
+/* Empty live regions stay mounted so assistive technology can announce errors. */
+.ef-page .validation:empty { display: block; height: 0; }
+@media (prefers-reduced-motion: reduce) {
+  html:has(.ef-page), body:has(.ef-page) { scroll-behavior: auto !important; }
+  .ef-page *, .ef-page *::before, .ef-page *::after {
+    animation: none !important; transition: none !important; scroll-behavior: auto !important;
+  }
+}
+
+.ef-page .equation:focus-visible { outline: 2px solid var(--hw-brand-red); outline-offset: 2px; }

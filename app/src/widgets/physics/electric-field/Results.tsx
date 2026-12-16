@@ -16,6 +16,12 @@ export default function Results({ model, distance }: { model: Distribution; dist
       : result.region === 'inside' ? 'Inside the charged object' : 'Outside the charged object'
   return (
     <aside className="results" aria-label="Observation results">
+      <p className="sr-only" role="status" aria-atomic="true">
+        {MODEL_LABELS[model.kind]}. Observation {formatNumber(distance)} m. {region}.
+        Field magnitude {formatNumber(result.fieldMagnitude)} N/C, {DIRECTIONS[result.direction]}.
+        Enclosed charge {formatNumber(result.enclosedCharge / 1e-9, true)} nC.
+        Electric flux {formatNumber(result.flux, true)} N·m²/C.
+      </p>
       <section className="panel results-panel">
         <div className="panel-head"><h2 data-step="4">Observation at r = {formatNumber(distance)} m</h2></div>
         <p className="small">{MODEL_LABELS[model.kind]}</p>

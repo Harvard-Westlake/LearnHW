@@ -1,4 +1,4 @@
-import { Tex } from '../../../components/tex'
+import Equation from './Equation'
 import type { DistributionKind } from './physics'
 
 // Q is the UI's total/reference-slice charge. Keep the fixed reference length
@@ -13,7 +13,7 @@ const EQUATIONS: Record<DistributionKind, string> = {
 export default function SceneEquation({ kind }: { kind: DistributionKind }) {
   return <div className="ef-scene-equation" aria-label="Electric field equation">
     <p><strong>Field magnitude</strong></p>
-    <div className="equation"><Tex tex={EQUATIONS[kind]} display /></div>
+    <Equation tex={EQUATIONS[kind]} />
     {kind === 'spherical-shell' && <p className="small">Outside the shell, the field is the same as for a solid sphere with the same total charge. When the Gaussian sphere lies entirely inside the shell (r &lt; R), it encloses no charge and E = 0. At r = R the field is discontinuous; choose a distance inside or outside.</p>}
     {kind === 'solid-cylinder' && <p className="small">Q is the charge in L = 1 m of the infinite cylinder.</p>}
     {kind === 'slab' && <p className="small">Q is the charge in a column of area A = 1 m² through the full slab thickness 2a.</p>}

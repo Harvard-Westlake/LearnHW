@@ -55,3 +55,16 @@ export function graphBranches(model: Distribution, axes: GraphAxes): GraphPoint[
 export function graphSelection(fraction: number, axes: GraphAxes): number {
   return Math.round(Math.max(0, Math.min(15, fraction * axes.distance)) * 100) / 100
 }
+
+/** Shared distance keys for the graph and native range. Skip an undefined shell
+ * boundary in the requested direction so repeated arrow presses cannot get stuck.
+ * Text and pointer input still use the normal boundary validation.
+ */
+export function keyboardDistance(model: Distribution, distance: number, key: string): number | null {
+  const steps: Record<string, number> = { ArrowRight: 0.01, ArrowUp: 0.01, ArrowLeft: -0.01, ArrowDown: -0.01, PageUp: 0.1, PageDown: -0.1 }
+  if (!(key in steps) && key !== 'Home' && key !== 'End') return null
+  const next = key === 'Home' ? 0 : key === 'End' ? 15
+    : Math.round(Math.max(0, Math.min(15, distance + steps[key])) * 100) / 100
+  return model.kind === 'spherical-shell' && next === model.radius
+    ? Math.round((next + Math.sign(steps[key]) * 0.01) * 100) / 100 : next
+}

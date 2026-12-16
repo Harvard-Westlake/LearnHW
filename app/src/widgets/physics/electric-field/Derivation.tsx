@@ -1,3 +1,4 @@
+import Equation from './Equation'
 import { Tex } from '../../../components/tex'
 import { MODEL_LABELS, sizeOf } from './exploration'
 import { formatNumber } from './graph'
@@ -72,10 +73,6 @@ const CONTENT: Record<DistributionKind, DerivationContent> = {
     boundaryEquation: String.raw`E_{\perp}(a^-)=E_{\perp}(a^+)=\frac{Q}{2\varepsilon_0 A}`,
     resizing: 'Resizing preserves Q in the fixed column area A. At an exterior point the field stays unchanged. At an interior point, changing a changes the enclosed fraction and the field scales as 1/a.',
   },
-}
-
-function Equation({ tex }: { tex: string }) {
-  return <div className="equation"><Tex tex={tex} display /></div>
 }
 
 // Scientific notation keeps SI substitutions readable even for tiny charges.

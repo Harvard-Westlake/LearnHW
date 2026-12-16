@@ -1,6 +1,6 @@
-import { useId, type KeyboardEvent, type PointerEvent } from 'react'
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { MODEL_LABELS, sizeOf } from './exploration'
-import { automaticAxes, formatNumber, graphBranches, graphSelection, peakField, type GraphAxes } from './graph'
+import { automaticAxes, formatNumber, graphBranches, graphSelection, keyboardDistance, peakField, type GraphAxes } from './graph'
 import { calculate, shellBoundaryLimits, type Distribution } from './physics'
 
 type Props = {
@@ -9,10 +9,21 @@ type Props = {
   onLock: (axes: GraphAxes | null) => void
   onSelect: (distance: number) => void
 }
-const PLOT = { left: 100, right: 570, top: 35, bottom: 205 }
 
 export default function FieldGraph({ model, distance, error, lockedAxes, onLock, onSelect }: Props) {
   const id = useId()
+  const host = useRef<HTMLDivElement>(null)
+  const gesture = useRef<{ x: number; y: number; dragging: boolean } | null>(null)
+  const [width, setWidth] = useState(600)
+  // Reflow plot coordinates, rather than scaling text with the entire SVG.
+  // Axes remain legible and touch selection covers the full visible plot.
+  useEffect(() => {
+    const element = host.current!
+    const observer = new ResizeObserver(() => setWidth(Math.max(1, element.clientWidth)))
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
+  const PLOT = { left: 90, right: Math.max(110, width - 20), top: 35, bottom: 205 }
   const axes = lockedAxes ?? automaticAxes(model, distance)
   const field = calculate(model, distance).fieldMagnitude
   const boundary = sizeOf(model)
@@ -30,24 +41,52 @@ export default function FieldGraph({ model, distance, error, lockedAxes, onLock,
     onSelect(graphSelection((point.x - PLOT.left) / (PLOT.right - PLOT.left), axes))
   }
 
+
+  // Defer touch selection until a tap ends or a horizontal drag is clear. A
+  // vertical swipe can then scroll the page without changing the observation.
+  function startPointer(event: PointerEvent<SVGSVGElement>) {
+    if (event.button !== 0) return
+    gesture.current = { x: event.clientX, y: event.clientY, dragging: false }
+    event.currentTarget.setPointerCapture(event.pointerId)
+    if (event.pointerType !== 'touch') selectPointer(event)
+  }
+
+  function movePointer(event: PointerEvent<SVGSVGElement>) {
+    const start = gesture.current
+    if (!start || !event.currentTarget.hasPointerCapture(event.pointerId)) return
+    const dx = Math.abs(event.clientX - start.x), dy = Math.abs(event.clientY - start.y)
+    if (dx > 5 && dx > dy) start.dragging = true
+    if (event.pointerType !== 'touch' || start.dragging) selectPointer(event)
+  }
+
+  function endPointer(event: PointerEvent<SVGSVGElement>) {
+    const start = gesture.current
+    if (!start || !event.currentTarget.hasPointerCapture(event.pointerId)) return
+    if (event.pointerType === 'touch' && !start.dragging
+      && Math.hypot(event.clientX - start.x, event.clientY - start.y) <= 5) selectPointer(event)
+    gesture.current = null
+    event.currentTarget.releasePointerCapture(event.pointerId)
+  }
+
   function selectKey(event: KeyboardEvent<SVGSVGElement>) {
-    const steps: Record<string, number> = { ArrowRight: 0.01, ArrowUp: 0.01, ArrowLeft: -0.01, ArrowDown: -0.01, PageUp: 0.1, PageDown: -0.1 }
-    if (!(event.key in steps) && event.key !== 'Home' && event.key !== 'End') return
+    const next = keyboardDistance(model, distance, event.key)
+    if (next === null) return
     event.preventDefault()
-    onSelect(event.key === 'Home' ? 0 : event.key === 'End' ? 15 : Math.round(Math.max(0, Math.min(15, distance + steps[event.key])) * 100) / 100)
+    onSelect(next)
   }
 
   return (
     <section className="panel graph-panel" aria-labelledby={`${id}-heading`}>
       <div className="panel-head"><h2 id={`${id}-heading`} data-step="3">Field magnitude vs. distance</h2></div>
-      <p className="small" id={`${id}-help`}>Select or drag to set distance. Arrow keys: 0.01 m; Page Up/Down: 0.1 m; Home/End: 0/15 m.</p>
-      <svg className="graph" viewBox="0 0 600 270" role="slider" tabIndex={0}
+      <p className="small" id={`${id}-help`}>Select or drag to set distance. Arrow keys: 0.01 m; Page Up/Down: 0.1 m; Home/End: 0/15 m. Drag horizontally to select; swipe vertically to scroll the page.</p>
+      {model.kind === 'spherical-shell' && <p className="small">Distance keys skip the undefined shell boundary.</p>}
+      <div ref={host}>
+      <svg className="graph" viewBox={`0 0 ${width} 270`} role="slider" tabIndex={0}
         aria-label={`Observation distance from ${origin}`} aria-describedby={`${id}-help ${id}-status`}
         aria-valuemin={0} aria-valuemax={15} aria-valuenow={distance} aria-valuetext={`${distance} m; field ${formatNumber(field)} N/C`}
         onKeyDown={selectKey}
-        onPointerDown={event => { if (event.button !== 0) return; event.currentTarget.setPointerCapture(event.pointerId); selectPointer(event) }}
-        onPointerMove={event => { if (event.currentTarget.hasPointerCapture(event.pointerId)) selectPointer(event) }}
-        onPointerUp={event => { if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId) }}>
+        onPointerDown={startPointer} onPointerMove={movePointer} onPointerUp={endPointer}
+        onPointerCancel={() => { gesture.current = null }}>
         <title>{MODEL_LABELS[model.kind]}: field magnitude against distance</title>
         <defs><clipPath id={`${id}-clip`}><rect x={PLOT.left} y={PLOT.top} width={PLOT.right - PLOT.left} height={PLOT.bottom - PLOT.top + 2} /></clipPath></defs>
         {[0, 0.5, 1].map(fraction => <g key={fraction}>
@@ -57,7 +96,7 @@ export default function FieldGraph({ model, distance, error, lockedAxes, onLock,
         </g>)}
         <path d={`M${PLOT.left} ${PLOT.top}V${PLOT.bottom}H${PLOT.right}`} fill="none" stroke="black" />
         <text x="10" y="19">E (N/C)</text>
-        <text x="335" y="256" textAnchor="middle">Distance from {origin} (m)</text>
+        <text x={width / 2} y="256" textAnchor="middle">Distance from {origin} (m)</text>
         <g clipPath={`url(#${id}-clip)`}>
           <path d={`M${x(boundary)} ${PLOT.top}V${PLOT.bottom}`} stroke="black" strokeDasharray="5 5" />
           {branches.map((branch, index) => <path key={index} data-field-branch={index}
@@ -69,6 +108,7 @@ export default function FieldGraph({ model, distance, error, lockedAxes, onLock,
           <circle cx={x(distance)} cy={y(field)} r="5" fill="#EDA300" stroke="black" strokeWidth="1.5" />
         </g>
       </svg>
+      </div>
       <div className="legend">
         <span><i className="line" aria-hidden="true" />Field magnitude</span>
         <span>● Gold point: observation</span>

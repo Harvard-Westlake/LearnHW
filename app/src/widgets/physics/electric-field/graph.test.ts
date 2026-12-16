@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { automaticAxes, formatNumber, graphBranches, graphSelection, peakField } from './graph'
+import { automaticAxes, formatNumber, graphBranches, graphSelection, keyboardDistance, peakField } from './graph'
 import { calculate, defaultDistribution, shellBoundaryLimits, type DistributionKind } from './physics'
 import { createExploration, explorationReducer } from './exploration'
 
@@ -76,5 +76,32 @@ describe('result formatting', () => {
     expect(formatNumber(-0, true)).toBe('0')
     expect(formatNumber(1e-15, true)).toBe('+1.000e-15')
     expect(formatNumber(1e200)).toBe('1.000e+200')
+  })
+})
+
+
+describe('accessible distance keys', () => {
+  it.each(kinds)('%s supports precise steps, page steps, limits, and unrelated keys', kind => {
+    const model = defaultDistribution(kind)
+    expect(keyboardDistance(model, 1.5, 'ArrowRight')).toBe(1.51)
+    expect(keyboardDistance(model, 1.5, 'ArrowDown')).toBe(1.49)
+    expect(keyboardDistance(model, 1.5, 'PageUp')).toBe(1.6)
+    expect(keyboardDistance(model, 1.5, 'PageDown')).toBe(1.4)
+    expect(keyboardDistance(model, 1.5, 'Home')).toBe(0)
+    expect(keyboardDistance(model, 1.5, 'End')).toBe(15)
+    expect(keyboardDistance(model, 0, 'ArrowLeft')).toBe(0)
+    expect(keyboardDistance(model, 15, 'ArrowUp')).toBe(15)
+    expect(keyboardDistance(model, 1.5, 'Tab')).toBeNull()
+  })
+
+  it('crosses the undefined shell boundary in either direction without changing manual validation', () => {
+    const model = defaultDistribution('spherical-shell')
+    for (const [distance, key, expected] of [[0.99, 'ArrowRight', 1.01], [1.01, 'ArrowLeft', 0.99], [0.9, 'PageUp', 1.01], [1.1, 'PageDown', 0.99]] as const) {
+      const next = keyboardDistance(model, distance, key)!
+      expect(next).toBe(expected)
+      expect(() => calculate(model, next)).not.toThrow()
+    }
+    expect(keyboardDistance(defaultDistribution('solid-sphere'), 0.99, 'ArrowRight')).toBe(1)
+    expect(() => calculate(model, 1)).toThrow()
   })
 })

@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "verify:electric-field": "node scripts/verify-electric-field.mjs"
   },
   "dependencies": {
     "@rainbow-me/rainbowkit": "^2.2.0",

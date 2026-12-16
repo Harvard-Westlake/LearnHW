@@ -1,4 +1,4 @@
-import { Tex } from '../../../components/tex'
+import Equation from './Equation'
 import { MODEL_LABELS } from './exploration'
 import { calculate, defaultDistribution, type Distribution } from './physics'
 import { formatNumber } from './graph'
@@ -34,13 +34,13 @@ function DistancePrompt({ model }: { model: Distribution }) {
       <summary>Reveal the answer</summary>
       <h4>1. Compare the exterior fields</h4>
       <p>Substitute 2r into this shape’s exterior field formula. The field magnitude becomes {factor}. Its direction stays the same; when Q = 0, both fields are zero.</p>
-      <div className="equation"><Tex tex={fieldComparison} display /></div>
+      <Equation tex={fieldComparison} />
       <h4>2. Compare the contributing Gaussian areas</h4>
       <p>{slab ? 'Moving the pillbox faces farther apart does not change their area. Side-wall flux remains zero.' : cylinder ? 'Keep the Gaussian length L = 1 m fixed. Doubling the radius doubles the lateral area; end-cap flux remains zero.' : 'Doubling the Gaussian sphere’s radius quadruples its area.'}</p>
-      <div className="equation"><Tex tex={areaComparison} display /></div>
+      <Equation tex={areaComparison} />
       <h4>3. Combine the signed field and area</h4>
       <p>The field and contributing-area changes cancel. Both surfaces enclose the same Q{cylinder ? ' in the fixed 1 m length' : slab ? ' in the fixed 1 m² column' : ''}, so Gauss’s law gives the same signed flux Q/ε₀.</p>
-      <div className="equation"><Tex tex={fluxComparison} display /></div>
+      <Equation tex={fluxComparison} />
       <p>Worked example (independent of your current controls): Q = +1 nC = 10⁻⁹ C,
         {' '}{slab ? 'a' : 'R'} = 1 m{cylinder ? ', L = 1 m' : slab ? ', A = 1 m²' : ''}.
         {' '}At r = 1.5 m, E = {formatNumber(near.fieldMagnitude)} N/C; at 2r = 3 m,

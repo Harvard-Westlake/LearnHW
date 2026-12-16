@@ -1,3 +1,4 @@
+import { keyboardDistance } from './graph'
 import type { SceneSettings } from './sphereGeometry'
 import type { Dispatch } from 'react'
 import {
@@ -41,6 +42,7 @@ export default function Controls({ state, dispatch, sceneSettings, onSceneSettin
   return (
     <section className="panel controls" aria-labelledby="ef-controls-heading">
       <div className="panel-head"><h2 id="ef-controls-heading" data-step="1">Set up</h2></div>
+      <p className="small" id="ef-validation-help">Invalid edits keep the last valid setup in the scene, graph, and results.</p>
       <fieldset>
         <legend className="sr-only">Distribution controls</legend>
         <div className="field">
@@ -54,14 +56,22 @@ export default function Controls({ state, dispatch, sceneSettings, onSceneSettin
             <label htmlFor={`ef-${parameter}`}>{label}</label>
             <div className="value-unit">
               <input id={`ef-${parameter}`} type="text" inputMode="decimal" value={drafts[parameter]}
-                aria-invalid={!!errors[parameter]} aria-describedby={`ef-${parameter}-hint${errors[parameter] ? ` ef-${parameter}-error` : ''}`}
+                aria-invalid={!!errors[parameter]} aria-describedby={`ef-${parameter}-unit ef-${parameter}-hint ef-validation-help ef-${parameter}-error`}
                 onChange={event => dispatch({ type: 'edit', parameter, text: event.target.value })} />
-              <span>{unit}</span>
+              <span id={`ef-${parameter}-unit`}>{unit}</span>
             </div>
-            <input type="range" min={min} max={max} step="0.01" value={value} aria-label={`${label} slider`} aria-valuetext={`${value.toFixed(2)} ${unit}`}
+            <input type="range" min={min} max={max} step="0.01" value={value} aria-label={`${label} slider`} aria-valuetext={`${value} ${unit}`}
+              aria-describedby={`ef-${parameter}-hint ef-${parameter}-error`}
+              onKeyDown={event => {
+                if (parameter !== 'distance') return
+                const next = keyboardDistance(model, distance, event.key)
+                if (next === null) return
+                event.preventDefault()
+                dispatch({ type: 'slide', parameter, value: next })
+              }}
               onChange={event => dispatch({ type: 'slide', parameter, value: Number(event.target.value) })} />
             <small id={`ef-${parameter}-hint`}>{hint}</small>
-            {errors[parameter] && <small id={`ef-${parameter}-error`} className="validation" role="status">{errors[parameter]}</small>}
+            <small id={`ef-${parameter}-error`} className="validation" role="status" aria-atomic="true">{errors[parameter]}</small>
           </div>
         ))}
         {model.kind === 'solid-cylinder' && <p className="small">Gaussian cylinder length: 1 m.</p>}

@@ -1,4 +1,4 @@
-import { Tex } from '../../../components/tex'
+import Equation from './Equation'
 import type { DistributionKind } from './physics'
 
 type Prompt = { question: string; answer: string; equation?: string }
@@ -61,7 +61,7 @@ export default function ConceptualPrompts({ kind }: { kind: DistributionKind }) 
       <details>
         <summary>Reveal the answer</summary>
         <p>{answer}</p>
-        {equation && <div className="equation"><Tex tex={equation} display /></div>}
+        {equation && <Equation tex={equation} />}
       </details>
     </section>)}
   </>
