@@ -116,6 +116,14 @@
         "destination": "/index.html"
       },
       {
+        "source": "/physics",
+        "destination": "/index.html"
+      },
+      {
+        "source": "/physics/**",
+        "destination": "/index.html"
+      },
+      {
         "source": "/econ",
         "destination": "/index.html"
       },

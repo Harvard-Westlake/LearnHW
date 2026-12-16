@@ -2,6 +2,7 @@ import { lazy, Suspense, type ReactNode } from 'react'
 import { Routes, Route, Link, NavLink, Navigate, useLocation, useParams } from 'react-router-dom'
 import Home from './pages/Home.tsx'
 import Chem from './pages/Chem.tsx'
+import Physics from './pages/Physics.tsx'
 import Econ from './pages/Econ.tsx'
 import Math from './pages/Math.tsx'
 import Code from './pages/Code.tsx'
@@ -46,6 +47,7 @@ const ObjectsStaticVisualizer = lazy(() => import('./pages/ObjectsStaticVisualiz
 const FileSystemTreeExplorer = lazy(() => import('./widgets/code/file-system-tree/index.tsx'))
 const BinarySearchTreeExplorer = lazy(() => import('./widgets/code/binary-search-tree/index.tsx'))
 const Cryptography = lazy(() => import('./pages/overviews/Cryptography.tsx'))
+const ElectricFieldExplorer = lazy(() => import('./widgets/physics/electric-field/index.tsx'))
 
 function DeckLoading() {
   return (
@@ -77,6 +79,7 @@ const PAGE_NAMES: Record<string, string> = {
   '/code': 'Computer Science',
   '/stats': 'Statistics',
   '/chem': 'Chemistry',
+  '/physics': 'Physics',
   '/econ': 'Economics',
   '/history': 'History',
   '/teaching-resources': 'Teaching Resources',
@@ -104,7 +107,7 @@ function TopNav() {
     <header className="hw-topnav">
       <div className="container container--wide hw-topnav__inner" style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <NavLink to="/" end className={({ isActive }) => `hw-nav__link${isActive ? ' active' : ''}`} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <NavLink to="/" end aria-label="Home" className={({ isActive }) => `hw-nav__link${isActive ? ' active' : ''}`} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
             <HomeIcon />
           </NavLink>
           {parentLabel && (
@@ -168,6 +171,8 @@ export default function App() {
         <Route path="stats/overview" element={<Navigate to="/#subject-stats" replace />} />
         <Route path="stats/:widget" element={<WidgetRoute widgets={STATS_WIDGETS} backTo="/stats" />} />
         <Route path="chem" element={<Chem />} />
+        <Route path="physics" element={<Physics />} />
+        <Route path="physics/electric-field" element={lazyRoute(<ElectricFieldExplorer />)} />
         <Route path="chem/overview" element={<Navigate to="/#subject-chem" replace />} />
         <Route path="chem/crystallization" element={<StaticEmbed title="Crystallization Explorer" src="/static/chem/crystallization/crystallization.html" />} />
         <Route path="econ" element={<Econ />} />

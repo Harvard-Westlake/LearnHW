@@ -13,6 +13,7 @@ const SUBJECTS: Subject[] = [
   { key: 'code',    to: '/code',    title: 'Computer Science', blurb: 'Programming visualizations, data structures, binary, and crypto demos.' },
   { key: 'econ',    to: '/econ',    title: 'Economics',        blurb: 'Micro and macro interactive widgets.' },
   { key: 'chem',    to: '/chem',    title: 'Chemistry',        blurb: 'Hands-on chemistry demos and visualizations.' },
+  { key: 'physics', to: '/physics', title: 'Physics',          blurb: 'Explore electric fields, charge distributions, and Gauss’s law.' },
   { key: 'stats',   to: '/stats',   title: 'Statistics',       blurb: 'Stats tools, visualizations, and calculators.' },
   { key: 'history', to: '/history', title: 'History',          blurb: 'Interactive timelines and maps for world histories.' },
 ]
