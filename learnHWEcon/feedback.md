@@ -1,6 +1,6 @@
 App name: Camille's App
 
-Addressed comments about graph introductions, connecting examples to curves, having a reference while drawing, and unclear snapping have been removed. Remaining comments are retained for review; the original responses are in Git history.
+Addressed comments about graph introductions, connecting examples to curves, having a reference while drawing, unclear snapping, and finding the lesson graphs have been removed. Remaining comments are retained for review; the original responses are in Git history.
 
 Reviewer: Quinn
 1. What was your overall experience using the app?
@@ -10,7 +10,7 @@ Yes. Despite having virtually no prior experience with economics, I came away wi
 3. How clear were the app’s explanations?
 The written explanations of the different market structures were very clear and cohesive.
 4. How intuitive was the app to use?
-The interactive models were generally intuitive, and the visuals made it easy to understand what was changing as I explored different market structures. However, I initially didn't realize that the graphs were located underneath the models, so I could see users overlooking an important part of the learning experience.
+The interactive models were generally intuitive, and the visuals made it easy to understand what was changing as I explored different market structures.
 5. Would the app help someone who is new to the subject?
 I think the app has the potential to be a very effective learning resource, even for someone completely unfamiliar with economics. The explanations and visual representations of the different market structures provide a strong foundation.
 6. How would you describe the app’s visual design?
