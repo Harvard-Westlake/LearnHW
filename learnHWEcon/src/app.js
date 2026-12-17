@@ -1,10 +1,11 @@
-import { introductoryModels, introductionMarkup, bindLearningInteractions } from './intro.js';
-import { companies, structures, colors, curveKeysFor, diagnosisFeedback, pointCounts, axisLabels, axesComplete, validateAxisLabel, alignGraph, validateGraph, inBounds, validateCurve, graphGeometry, validatePoint, validateShade, blankCase, parseProgress } from './economics.js';
+import { introductoryModels, introductionMarkup, bindLearningInteractions, referenceMarkup } from './intro.js';
+import { companies, structures, colors, curveConfirmation, curveKeysFor, diagnosisFeedback, pointCounts, axisLabels, axesComplete, validateAxisLabel, alignGraph, validateGraph, inBounds, validateCurve, graphGeometry, validatePoint, validateShade, blankCase, parseProgress } from './economics.js';
 const storageKey='learnhw-market-structures-v2';
 let progress, storageFailed=false;
 try { progress=parseProgress(localStorage.getItem(storageKey)); } catch { progress=parseProgress(null);storageFailed=true; }
 let tool=curveKeysFor(companies.find(c=>c.id===progress.current)?.structure)[0],pending=[],feedback=null;
 let cursor=[8,60],axisChoice=null;
+const openReferences=new Set();
 let showStart=!['#learn','#practice'].includes(window.location.hash);
 let showIntroduction=window.location.hash==='#learn',introIndex=0,introLine='demand';
 const drawingTools=()=>[
@@ -63,13 +64,21 @@ function graph(s){
     }
     svg+=`<path class="student-curve" data-curve="${key}" d="${points.map(([x,y],i)=>`${i?'L':'M'}${x} ${y}`).join(' ')}" fill="none" stroke="${colors[key]}" stroke-width="2.5" ${key.startsWith('mr')?'stroke-dasharray="8 4"':''}/>`;
   }
+  if(s.stage===1&&axesComplete(s.axes)&&tool.startsWith('mr')){
+    const dKey=tool==='mr'?'demand':tool==='mrUpper'?'demandUpper':'demandLower',d=g.lines[dKey];
+    if(d){
+      const slope=kind()==='pure-competition'?0:2*d.slope;
+      const domain=tool==='mrUpper'?[0,d.right[0]]:tool==='mrLower'?[d.left[0],16]:[0,16];
+      svg+=`<path class="snap-guide" data-snap-guide="mr" d="${domain.map((q,i)=>`${i?'L':'M'}${X(q)} ${Y(d.intercept+slope*q)}`).join(' ')}"/>`;
+    }
+  }
   if(g.gap){
     svg+=`<path d="M${X(g.quantity)} ${Y(g.gap[0])}V${Y(g.gap[1])}" stroke="#da0016" stroke-width="1.5" stroke-dasharray="2 5"/>`;
   }
   if(s.output)svg+=`<path d="M${X(g.quantity)} ${Y(g.price)}V${Y(0)}" class="projection"/><circle cx="${X(g.quantity)}" cy="${Y(g.output[1])}" r="5" fill="#5d711b"/>`;
   if(s.price)svg+=`<path d="M62 ${Y(g.price)}H${X(g.quantity)}" class="projection"/><circle cx="${X(g.quantity)}" cy="${Y(g.price)}" r="5" fill="#2572a5"/>`;
   if(s.shade)svg+=`<path d="M62 ${Y(g.cost)}H${X(g.quantity)}" class="projection"/>`;
-  svg+='</g><g><path id="drawing-preview" fill="none" stroke-dasharray="5 4" stroke-width="2" pointer-events="none"/>';
+  svg+='</g><g><circle id="snap-indicator" r="9" visibility="hidden" pointer-events="none"/><path id="drawing-preview" fill="none" stroke-dasharray="5 4" stroke-width="2" pointer-events="none"/>';
   pending.forEach(([x,y])=>svg+=`<circle cx="${X(x)}" cy="${Y(y)}" r="5" fill="${colors[tool]||'#da0016'}"/>`);
   svg+='</g>';
   if(s.output)svg+=`<text class="tick symbolic-label" x="${X(g.quantity)+6}" y="${Y(0)+18}">Q*</text>`;
@@ -101,8 +110,8 @@ function controls(s){
   if(s.stage===3&&g.outcome==='normal')return '<div class="drawing-status"><p id="drawing-instruction">Price equals ATC. Is there an area to shade?</p><button class="btn" data-action="no-area">No economic profit</button></div>';
   const count=s.stage===1?pointCounts[tool]: s.stage===2?1:2;
   const prompt=s.stage===1?`Tap ${count} points to draw ${activeTool().label}${segmentName(tool)?` · ${segmentName(tool).toLowerCase()}`:''}.`:s.stage===2?(s.output?'Tap the price on demand.':kind()==='oligopoly'?'Tap MC at the chosen output.':'Tap where MR meets MC.'):`Tap opposite corners of the ${g.outcome} area.`;
-  const mrHint=s.stage===1&&tool.startsWith('mr')?(kind()==='pure-competition'?'MR must coincide with demand at the market price.':kind()==='oligopoly'?'For each demand segment, MR shares its extended price intercept and has twice its slope.':'MR shares demand’s price intercept and reaches the quantity axis halfway to demand.') : '';
-  return `<div class="drawing-status"><div><p id="drawing-instruction">${prompt}</p><span class="point-progress" aria-label="${pending.length} of ${count} points placed">${Array.from({length:count},(_,i)=>`<i class="${i<pending.length?'placed':''}"></i>`).join('')}</span></div><div class="canvas-actions"><button class="text-button" data-action="undo" ${!pending.length?'disabled':''}>Undo point</button>${s.stage===1&&s.curves[tool]?'<button class="text-button" data-action="redraw">Redraw curve</button>':''}</div></div>${mrHint?`<p class="mr-precision-note">${mrHint}</p>`:''}`;
+  const mrHint=s.stage===1&&tool.startsWith('mr')?(kind()==='pure-competition'?'Sketch MR along demand at the market price. Close drawings are tidied automatically.':kind()==='oligopoly'?'Sketch MR roughly twice as steep as its demand segment, starting at about the same height when extended. Close drawings are tidied automatically.':'Sketch MR roughly twice as steep as demand, starting near the same height on the vertical axis. Close drawings are tidied automatically.') : '';
+  return `<div class="drawing-status"><div><p id="drawing-instruction">${prompt}</p><span class="point-progress" aria-label="${pending.length} of ${count} points placed">${Array.from({length:count},(_,i)=>`<i class="${i<pending.length?'placed':''}"></i>`).join('')}</span></div><div class="canvas-actions"><button class="text-button" data-action="undo" ${!pending.length?'disabled':''}>Undo point</button>${s.stage===1&&s.curves[tool]?'<button class="text-button" data-action="redraw">Redraw curve</button>':''}</div></div>${mrHint?`<p class="mr-precision-note">${mrHint} The faint dashed guide follows your demand. Points snap when you draw near it.</p>`:''}`;
 
 }
 function feedbackMarkup(){
@@ -115,7 +124,7 @@ function render(){
   if(showStart){app.innerHTML=`<section class="start-screen" aria-labelledby="start-heading"><p class="eyebrow">CHOOSE WHERE TO START</p><h2 id="start-heading">Do you want to review, learn, or practice?</h2><p>Practice is the main activity. Review the models whenever you need a refresher.</p>${viewPicker}</section>`;bindViewPicker();return;}
 
   if(showIntroduction){app.innerHTML=viewPicker+introductionMarkup(introIndex,introLine);bindViewPicker();bindIntroduction();return;}
-  app.innerHTML=viewPicker+`<section class="company-section"><div class="section-label"><span class="section-number">01</span><h2>Choose a company</h2><span class="muted small">Eight companies. Four market structures.</span></div><div class="company-grid">${companies.map(x=>`<button class="company-card ${c?.id===x.id?'selected':''}" data-company="${x.id}" aria-pressed="${c?.id===x.id}"><span class="company-mark ${x.id}">${x.mark}</span><span class="company-copy"><strong>${x.name}</strong><small>${x.sector}</small></span><span class="company-state">${progress.cases[x.id]?.solved?'✓':c?.id===x.id?'●':'↗'}</span></button>`).join('')}</div></section>${!c?`<section class="welcome"><h2>What’s the story behind the market?</h2><p>Choose a company to open its case. Connect what you know with clues in the paragraph, decide on the market structure, and build its graph.</p><div class="welcome-steps"><span>01 Read the clues</span><span>02 Diagnose</span><span>03 Draw & label</span><span>04 Find & shade</span></div></section>`:`<div class="exercise-top"><div class="section-label"><span class="section-number">02</span><h2>The ${c.name} case</h2></div><button class="text-button" data-action="reset">Restart this case ↻</button></div><div class="steps" aria-label="Exercise progress">${['Diagnose','Draw curves','Find output & price','Shade area'].map((n,i)=>`<div class="step ${s.stage===i?'active':''} ${s.stage>i?'done':''}" ${s.stage===i?'aria-current="step"':''}><span>${s.stage>i?'✓':i+1}</span>${n}</div>`).join('')}</div><div class="workspace ${s.stage===0?'is-diagnosing':s.stage<4?'is-drawing':''}"><section class="case-panel"><p class="eyebrow">THE CASE FILE <span class="fictional">${c.sector}</span></p><h3>A familiar brand. <br>Look a little closer.</h3><p class="story">${c.story}</p><p class="fiction-note">${c.focus}</p><div class="divider"></div>${s.stage===0?`<h3 class="question">What’s your diagnosis?</h3><p class="muted small">Think about rivals, product differences, and how easy it is to enter this market.</p><div class="answers">${structures.map((x,i)=>`<button class="answer" data-choice="${x.id}"><span class="answer-number">${i+1}</span><span><strong>${x.title}</strong><small>${x.sub}</small></span><span class="radio-dot"></span></button>`).join('')}</div>${feedbackMarkup()}`:`<div class="diagnosis"><span class="status-label">✓ DIAGNOSIS CONFIRMED</span><h3>${structures.find(x=>x.id===c.structure).title}</h3><p class="diagnosis-explanation">${c.explanation}</p></div>${modelNote()}`}</section>${s.stage>0?`<section class="graph-panel"><div class="graph-heading"><div><p class="eyebrow">THE FIRM’S PRODUCT MARKET</p><h3>${s.stage===1&&!axesComplete(s.axes)?'Label your axes':['Make a diagnosis. Then make your mark.','Build the matching curves','Find output. Then read price.','Shade profit or loss','Your completed graph'][s.stage]}</h3></div><span class="graph-stage">${s.stage===4?'COMPLETE':`STEP ${s.stage+1} OF 4`}</span></div>${s.stage&&s.stage<4?`${drawingToolbar(s)}${controls(s)}${feedbackMarkup()}<div class="graph-canvas">${graph(s)}<span class="graph-readout" aria-hidden="true">Relationships matter, not exact positions</span></div>`:s.stage===4?`${graph(s)}<div class="legend">${[[kind()==='oligopoly'?'demandUpper':'demand','D: demand'],[kind()==='oligopoly'?'mrUpper':'mr','MR: marginal revenue'],['mc','MC: marginal cost'],['atc','ATC: average total cost']].filter(([k])=>s.curves[k]||k==='demandUpper'&&s.curves.demandLower||k==='mrUpper'&&s.curves.mrLower).map(([k,n])=>`<span><i style="background:${colors[k]}"></i>${n}</span>`).join('')}${s.shade&&s.shade!==true?`<span><i class="${geometry(s.curves).outcome==='loss'?'shade-loss':'shade-gold'}"></i>Economic ${geometry(s.curves).outcome}</span>`:''}</div>`:''}${s.stage===0||s.stage===4?controls(s):''}${s.stage===4?feedbackMarkup():''}</section>`:''}</div>`}`;
+  app.innerHTML=viewPicker+`<section class="company-section"><div class="section-label"><span class="section-number">01</span><h2>Choose a company</h2><span class="muted small">Eight companies. Four market structures.</span></div><div class="company-grid">${companies.map(x=>`<button class="company-card ${c?.id===x.id?'selected':''}" data-company="${x.id}" aria-pressed="${c?.id===x.id}"><span class="company-mark ${x.id}">${x.mark}</span><span class="company-copy"><strong>${x.name}</strong><small>${x.sector}</small></span><span class="company-state">${progress.cases[x.id]?.solved?'✓':c?.id===x.id?'●':'↗'}</span></button>`).join('')}</div></section>${!c?`<section class="welcome"><h2>What’s the story behind the market?</h2><p>Choose a company to open its case. Connect what you know with clues in the paragraph, decide on the market structure, and build its graph.</p><div class="welcome-steps"><span>01 Read the clues</span><span>02 Diagnose</span><span>03 Draw & label</span><span>04 Find & shade</span></div></section>`:`<div class="exercise-top"><div class="section-label"><span class="section-number">02</span><h2>The ${c.name} case</h2></div><button class="text-button" data-action="reset">Restart this case ↻</button></div><div class="steps" aria-label="Exercise progress">${['Diagnose','Draw curves','Find output & price','Shade area'].map((n,i)=>`<div class="step ${s.stage===i?'active':''} ${s.stage>i?'done':''}" ${s.stage===i?'aria-current="step"':''}><span>${s.stage>i?'✓':i+1}</span>${n}</div>`).join('')}</div><div class="workspace ${s.stage===0?'is-diagnosing':s.stage<4?'is-drawing':''}"><section class="case-panel"><p class="eyebrow">THE CASE FILE <span class="fictional">${c.sector}</span></p><h3>A familiar brand. <br>Look a little closer.</h3><p class="story">${c.story}</p><p class="fiction-note">${c.focus}</p><div class="divider"></div>${s.stage===0?`<h3 class="question">What’s your diagnosis?</h3><p class="muted small">Think about rivals, product differences, and how easy it is to enter this market.</p><div class="answers">${structures.map((x,i)=>`<button class="answer" data-choice="${x.id}"><span class="answer-number">${i+1}</span><span><strong>${x.title}</strong><small>${x.sub}</small></span><span class="radio-dot"></span></button>`).join('')}</div>${feedbackMarkup()}`:`<div class="diagnosis"><span class="status-label">✓ DIAGNOSIS CONFIRMED</span><h3>${structures.find(x=>x.id===c.structure).title}</h3><p class="diagnosis-explanation">${c.explanation}</p></div>${modelNote()}`}</section>${s.stage>0&&s.stage<4?referenceMarkup(kind(),openReferences.has(c.id)):''}${s.stage>0?`<section class="graph-panel"><div class="graph-heading"><div><p class="eyebrow">THE FIRM’S PRODUCT MARKET</p><h3>${s.stage===1&&!axesComplete(s.axes)?'Label your axes':['Make a diagnosis. Then make your mark.','Build the matching curves','Find output. Then read price.','Shade profit or loss','Your completed graph'][s.stage]}</h3></div><span class="graph-stage">${s.stage===4?'COMPLETE':`STEP ${s.stage+1} OF 4`}</span></div>${s.stage&&s.stage<4?`${drawingToolbar(s)}${controls(s)}${feedbackMarkup()}<div class="graph-canvas">${graph(s)}<span class="graph-readout" aria-hidden="true">Relationships matter, not exact positions</span></div>`:s.stage===4?`${graph(s)}<div class="legend">${[[kind()==='oligopoly'?'demandUpper':'demand','D: demand'],[kind()==='oligopoly'?'mrUpper':'mr','MR: marginal revenue'],['mc','MC: marginal cost'],['atc','ATC: average total cost']].filter(([k])=>s.curves[k]||k==='demandUpper'&&s.curves.demandLower||k==='mrUpper'&&s.curves.mrLower).map(([k,n])=>`<span><i style="background:${colors[k]}"></i>${n}</span>`).join('')}${s.shade&&s.shade!==true?`<span><i class="${geometry(s.curves).outcome==='loss'?'shade-loss':'shade-gold'}"></i>Economic ${geometry(s.curves).outcome}</span>`:''}</div>`:''}${s.stage===0||s.stage===4?controls(s):''}${s.stage===4?feedbackMarkup():''}</section>`:''}</div>`}`;
   bindViewPicker();bind();
 }
 function plot(point){
@@ -129,9 +138,10 @@ function plot(point){
     const pts=pending;pending=[];const error=validateCurve(tool,pts,s.curves,kind());if(error)return say(error);
     const aligned=alignGraph({...s.curves,[tool]:pts},kind());
     const alignmentError=validateGraph(aligned,false,kind());if(alignmentError)return say(alignmentError);
+    const confirmation=curveConfirmation(company(),tool);
     s.curves=aligned;
-    if(keys().every(k=>s.curves[k])){s.stage=2;save();return say('Curves complete. Now mark output and price.',true);}
-    const name=activeTool().label;tool=keys().find(k=>!s.curves[k]);save();say(`${name} looks right. Next curve selected.`,true);
+    if(keys().every(k=>s.curves[k])){s.stage=2;save();return say(`${confirmation} Curves complete—now mark output and price.`,true);}
+    tool=keys().find(k=>!s.curves[k]);save();say(`${confirmation} Next curve selected.`,true);
   }else if(s.stage===2){
     const price=Boolean(s.output),g=geometry(s.curves);
     if(!validatePoint(price?g.pricePoint:g.output,point))return say(price?'Read price from demand at Q*, not from MC or MR.':kind()==='oligopoly'?'Try again: choose MC at the quantity of the demand kink.':kind()==='pure-competition'?'Try again: choose where MC reaches the shared demand and MR line.':'Try again: output is where MR intersects MC, not where demand meets MC.');
@@ -150,6 +160,13 @@ function resetDialog(){
   document.body.append(d);d.querySelector('#cancel-reset').onclick=()=>d.close();d.querySelector('#confirm-reset').onclick=()=>{progress.cases[progress.current]=blankCase();axisChoice=null;tool=keys()[0];pending=[];feedback=null;save();d.close();render();};d.showModal();
 }
 function bind(){
+  const reference=app.querySelector('.practice-reference');
+  const referenceCompany=company()?.id;
+  if(reference)reference.ontoggle=()=>{
+    if(!reference.isConnected)return;
+    if(reference.open)openReferences.add(referenceCompany);else openReferences.delete(referenceCompany);
+    reference.querySelector('[data-reference-label]').textContent=`${reference.open?'Hide':'Show'} reference graph`;
+  };
   app.querySelectorAll('[data-company]').forEach(el=>el.onclick=()=>selectCompany(el.dataset.company));
   app.querySelectorAll('[data-choice]').forEach(el=>el.onclick=()=>{
     const chosen=structures.find(x=>x.id===el.dataset.choice);
@@ -175,7 +192,9 @@ function bind(){
       if(mapped.x<54||mapped.x>598||mapped.y<36||mapped.y>plotBottom()+8)return null;
       return [Math.max(0,Math.min(16,(mapped.x-62)/33)),Math.max(minimumY(),Math.min(110,(330-mapped.y)/2.6))];
     };
+    let snapped=false;
     const snap=point=>{
+      snapped=false;
       // Only snap to the student's own vertices and intersections; no template targets.
       const s=state(),g=geometry(s.curves);
       let candidates=s.stage===1?Object.values(s.curves).flat():s.stage===2?[g.output,g.pricePoint]:[[0,g.cost],[g.quantity,g.price],[0,g.price],[g.quantity,g.cost]];
@@ -191,18 +210,21 @@ function bind(){
           const t=((sx-62)+screenSlope*(sy-startY))/(1+screenSlope*screenSlope);
           const foot=[t/33,(330-(startY+screenSlope*t))/2.6];
           const distance=Math.hypot((X(foot[0])-sx)*matrix.a,(Y(foot[1])-sy)*matrix.d);
-          if(inBounds(foot)&&distance<7)return foot;
+          if(inBounds(foot)&&distance<12){snapped=true;return foot;}
         }
-        if(kind()==='pure-competition'&&tool==='demand'&&pending.length===1&&Math.abs(Y(point[1])-Y(pending[0][1]))*matrix.d<7)return [point[0],pending[0][1]];
+        if(kind()==='pure-competition'&&tool==='demand'&&pending.length===1&&Math.abs(Y(point[1])-Y(pending[0][1]))*matrix.d<12){snapped=true;return [point[0],pending[0][1]];}
       }
       const available=candidates.filter(p=>inBounds(p)&&!pending.some(q=>Math.hypot((p[0]-q[0])*33,(p[1]-q[1])*2.6)<5));
       const distance=p=>Math.hypot((X(p[0])-X(point[0]))*matrix.a,(Y(p[1])-Y(point[1]))*matrix.d);
       const nearest=available.sort((a,b)=>distance(a)-distance(b))[0];
-      return nearest&&distance(nearest)<12?[...nearest]:point;
+      if(nearest&&distance(nearest)<12){snapped=true;return [...nearest];}
+      return point;
     };
     const preview=point=>{
       cursor=point;
-
+      const indicator=svg.querySelector('#snap-indicator');
+      indicator.setAttribute('visibility',snapped?'visible':'hidden');
+      indicator.setAttribute('cx',X(point[0]));indicator.setAttribute('cy',Y(point[1]));
       const path=svg.querySelector('#drawing-preview');
       if(!path||!pending.length)return;
       const [first]=pending;
@@ -217,15 +239,15 @@ function bind(){
       if(!axesComplete(state().axes))return say('Label both axes before drawing curves.');
       const point=mappedPoint(e);if(point)plot(snap(point));
     };
-    svg.onpointermove=e=>{if(e.pointerType==='touch'||!axesComplete(state().axes))return;const point=mappedPoint(e);if(point)preview(snap(point));};
-    svg.onpointerleave=()=>{svg.querySelector('#drawing-preview')?.setAttribute('d','');};
+    svg.onpointermove=e=>{if(e.pointerType==='touch'||!axesComplete(state().axes)||![1,2,3].includes(state().stage))return;const point=mappedPoint(e);if(point)preview(snap(point));};
+    svg.onpointerleave=()=>{svg.querySelector('#drawing-preview')?.setAttribute('d','');svg.querySelector('#snap-indicator')?.setAttribute('visibility','hidden');};
     svg.onkeydown=e=>{
       if(![1,2,3].includes(state().stage)||!axesComplete(state().axes))return;
       if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){
         e.preventDefault();
         const step=.25;
         cursor=[Math.max(0,Math.min(16,cursor[0]+(e.key==='ArrowRight'?step:e.key==='ArrowLeft'?-step:0))),Math.max(minimumY(),Math.min(110,cursor[1]+(e.key==='ArrowUp'?1:e.key==='ArrowDown'?-1:0)))];
-        preview(cursor);const dot=svg.querySelector('#keyboard-cursor');dot.setAttribute('cx',X(cursor[0]));dot.setAttribute('cy',Y(cursor[1]));dot.setAttribute('visibility','visible');
+        snapped=false;preview(cursor);const dot=svg.querySelector('#keyboard-cursor');dot.setAttribute('cx',X(cursor[0]));dot.setAttribute('cy',Y(cursor[1]));dot.setAttribute('visibility','visible');
       }else if(e.key==='Enter'||e.key===' '){e.preventDefault();plot(snap(cursor));app.querySelector('#graph')?.focus({preventScroll:true});}
       else if(e.key==='Escape'){pending=[];feedback=null;render();app.querySelector('#graph')?.focus({preventScroll:true});}
     };

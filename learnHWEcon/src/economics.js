@@ -54,6 +54,62 @@ export const companies = [{
   hint: 'Think about whether a buyer would pay more solely because this particular farmer grew the wheat.',
   story: 'Consider a small wheat farm marketing its harvest through CHS. In this scenario, the elevator sorts wheat by the same grade and quality standards used for shipments from many farms. A mill can replace one equivalent load with another without changing its flour. The farmer checks the going grain price before choosing how much to sell. Harvesting another field changes that farm’s revenue, but does little to the price facing the wider market.'
 }];
+const caseCurveMessages={
+  'coca-cola':{
+    demandUpper:'If Coca-Cola raises its price alone, shoppers can switch to Pepsi. With only a few big rivals, this model assumes competitors leave that price rise unmatched.',
+    demandLower:'If Coca-Cola cuts its price, this model assumes Pepsi matches it. Coke wins fewer extra shoppers, making this part of demand steeper.',
+    mr:'For Coca-Cola, an extra sale adds less money when a lower price also applies to earlier sales. The change in rivals’ responses creates the MR gap here.',
+    mc:'For Coca-Cola, making extra bottles gets more costly in this example as production needs more staff or equipment time.',
+    atc:'For Coca-Cola, more bottles initially share factory costs. Later, busier production pushes the average cost per bottle up.'
+  },
+  boeing:{
+    demandUpper:'If Boeing raises its price alone, airlines can consider Airbus. This model assumes its major rival leaves that price rise unmatched.',
+    demandLower:'If Boeing cuts its price, this model assumes Airbus matches it. Boeing gains fewer extra orders, making this part of demand steeper.',
+    mr:'For Boeing, a lower price brings extra orders but also less money on earlier sales. Different rival responses create the MR gap in this example.',
+    mc:'For Boeing, building extra jets gets more costly in this example as production needs more staff or equipment time.',
+    atc:'For Boeing, more jets share factory costs at first. Later, busier production pushes the average cost per jet up.'
+  },
+  starbucks:{
+    demand:'At Starbucks, higher prices send some customers to nearby cafés, while others stay for their favorite drink. That is why demand slopes down.',
+    mr:'For Starbucks, selling more coffees at a lower price also means collecting less on earlier coffees. MR counts the money gained after that tradeoff.',
+    mc:'For Starbucks, making extra coffees gets more costly in this example as a busy café needs more staff time.',
+    atc:'For Starbucks, more coffees share the rent at first. Later, a crowded café makes each coffee more costly on average.'
+  },
+  mcdonalds:{
+    demand:'At McDonald’s, higher meal prices send some diners to other restaurants, while others stay for the fries or drive-through. Demand slopes down.',
+    mr:'For McDonald’s, a lower meal price can bring more diners, but earlier meals earn less too. MR counts the extra money after that tradeoff.',
+    mc:'For McDonald’s, making extra meals gets more costly in this example as a busy kitchen needs more staff time.',
+    atc:'For McDonald’s, more meals share the restaurant’s rent at first. Later, a crowded kitchen pushes the average cost per meal up.'
+  },
+  usps:{
+    demand:'Even without a close rival for ordinary letters, USPS customers can send fewer letters when stamps cost more. That is why demand slopes down here.',
+    mr:'In this simplified USPS model, a lower stamp price encourages more letters but earns less on earlier letters too. MR counts the extra money after that tradeoff.',
+    mc:'For USPS, handling extra letters gets more costly in this example as delivery needs more worker or vehicle time.',
+    atc:'For USPS, more letters share network costs at first. Later, busier delivery pushes the average cost per letter up in this example.'
+  },
+  sce:{
+    demand:'SoCal Edison households cannot switch the wires serving their home, but can use less electricity at higher prices. That is why demand slopes down here.',
+    mr:'In this simplified SoCal Edison model, a lower price encourages more use but earns less on earlier units too. MR counts the extra money after that tradeoff.',
+    mc:'For SoCal Edison, delivering extra electricity gets more costly in this example as the network needs more resources.',
+    atc:'For SoCal Edison, more electricity delivered shares network costs at first. Later, heavier use pushes the average delivery cost up here.'
+  },
+  'land-o-lakes':{
+    demand:'This Land O’Lakes member farm sells standard raw milk. Buyers can choose equivalent milk elsewhere, so the farm accepts the going price: demand is flat.',
+    mr:'This Land O’Lakes member farm earns the same going price on each extra unit of milk. MR therefore sits on its flat demand line.',
+    mc:'For this Land O’Lakes member farm, producing extra milk gets more costly in this example as it needs more labor or equipment time.',
+    atc:'For this Land O’Lakes member farm, more milk shares barn costs at first. Later, busier production pushes average cost up.'
+  },
+  chs:{
+    demand:'This CHS member farm sells standard-grade wheat. Mills can buy equivalent grain elsewhere, so the farm accepts the going price: demand is flat.',
+    mr:'This CHS member farm earns the same going price on each extra load of wheat. MR therefore sits on its flat demand line.',
+    mc:'For this CHS member farm, growing extra wheat gets more costly in this example as it needs more labor or equipment time.',
+    atc:'For this CHS member farm, more wheat shares equipment costs at first. Later, busier production pushes average cost up.'
+  }
+};
+export function curveConfirmation(company,key){
+  const label=key.startsWith('demand')?'D':key.startsWith('mr')?'MR':key.toUpperCase();
+  return `${label} looks right. ${caseCurveMessages[company.id][key.startsWith('mr')?'mr':key]}`;
+}
 export function diagnosisFeedback(company,choice){
   if(company.id==='coca-cola')return structures.find(s=>s.id===choice)?.feedback;
   if(company.hint)return `That isn’t the correct market structure. ${company.hint}`;
@@ -118,7 +174,7 @@ function localError(key,points,structure='oligopoly'){
     const {slope}=fitLine(pts);
     if(key==='mc'&&slope<=0)return 'MC should slope upward.';
     if(structure==='pure-competition'&&(key==='demand'||key==='mr')){
-      if(Math.abs(slope)>.08)return 'A price-taking firm’s demand and MR should be horizontal.';
+      if(Math.abs(slope)>.3)return 'A price-taking firm’s demand and MR should be horizontal.';
       if(pts.some(p=>p[1]<=0))return 'Place the market-price line above the quantity axis.';
     }else if(key!=='mc'&&slope>=0)return 'Demand and MR should slope downward.';
     if(key==='demandUpper'&&(pts[1][0]<1||pts[1][0]>15||pts[1][1]<=0))return 'Leave room on both sides of the demand kink.';
@@ -140,12 +196,11 @@ export function validateGraph(curves,complete=false,structure='oligopoly'){
   for(const [dKey,mKey] of structure==='pure-competition'?[]:structure==='oligopoly'?[['demandUpper','mrUpper'],['demandLower','mrLower']]:[['demand','mr']]){
     if(!curves[dKey]||!curves[mKey])continue;
     const d=fitLine(curves[dKey]),mr=fitLine(curves[mKey]);
-    if(Math.abs(mr.intercept-d.intercept)>1.5)return 'MR should share the corresponding demand segment’s price-axis intercept when extended.';
     const ratio=Math.abs(mr.slope/d.slope);
-    if(ratio<1.92)return 'MR is too flat relative to demand. It must share the price intercept and be twice as steep.';
-    if(ratio>2.08)return 'MR is too steep relative to demand. It must share the price intercept and be twice as steep.';
-    const demandIntercept=-d.intercept/d.slope,mrIntercept=-mr.intercept/mr.slope;
-    if(Math.abs(mrIntercept-demandIntercept/2)>Math.max(.12,Math.abs(demandIntercept/2)*.015))return 'MR must reach the quantity axis halfway between the origin and demand’s intercept.';
+    if(ratio<1.5)return 'MR is too flat. Aim for roughly twice demand’s steepness; we’ll tidy up a close sketch.';
+    if(ratio>2.5)return 'MR is too steep. Aim for roughly twice demand’s steepness; we’ll tidy up a close sketch.';
+    // Judge the visible sketch, not a small error magnified by extending a segment offscreen.
+    if(curves[mKey].some(([q,value])=>Math.abs(value-(d.intercept+2*d.slope*q))>12))return 'Place MR a little closer to the matching revenue line: below demand, and roughly twice as steep. A rough sketch is fine.';
     const kink=du?.right[0]??dl?.left[0];
     if(kink!==undefined){
       if(mKey==='mrUpper'&&mr.right[0]>kink+XT)return 'Keep upper MR to the left of the demand kink.';
@@ -155,7 +210,7 @@ export function validateGraph(curves,complete=false,structure='oligopoly'){
   }
   if(structure==='pure-competition'&&curves.demand&&curves.mr){
     const d=fitLine(curves.demand),mr=fitLine(curves.mr);
-    if([0,16].some(q=>Math.abs(d.value(q)-mr.value(q))>1.5))return 'Demand and MR should overlap at the same market price.';
+    if([0,16].some(q=>Math.abs(d.value(q)-mr.value(q))>YT))return 'Demand and MR should overlap at the same market price.';
   }
   const mc=curves.mc&&fitLine(curves.mc);
   if(mc&&curves.atc){
@@ -177,7 +232,7 @@ export function validateGraph(curves,complete=false,structure='oligopoly'){
 export function validateCurve(key,points,curves={},structure='oligopoly'){
   return localError(key,points,structure)||validateGraph({...curves,[key]:points},false,structure);
 }
-// Align only an already-correct sketch to exact economic relationships; no fixed target positions.
+// Tidy accepted approximate sketches to exact relationships derived from the student’s demand.
 export function alignGraph(curves,structure='oligopoly'){
   const result=Object.fromEntries(Object.entries(curves).map(([key,points])=>[key,points.map(point=>[...point])]));
   if(structure==='pure-competition'){

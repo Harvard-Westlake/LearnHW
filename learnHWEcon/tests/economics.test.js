@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {companies,structures,curveKeys,curveKeysFor,diagnosisFeedback,axisLabels,axesComplete,validateAxisLabel,alignGraph,fitLine,fitATC,validateCurve,validateGraph,graphGeometry,validatePoint,validateShade,blankCase,parseProgress} from '../src/economics.js';
+import {companies,curveConfirmation,structures,curveKeys,curveKeysFor,diagnosisFeedback,axisLabels,axesComplete,validateAxisLabel,alignGraph,fitLine,fitATC,validateCurve,validateGraph,graphGeometry,validatePoint,validateShade,blankCase,parseProgress} from '../src/economics.js';
 const sketches=[
  {demandUpper:[[0,100],[8,76]],demandLower:[[8,76],[12,44]],mrUpper:[[0,100],[8,52]],mrLower:[[8,12],[10,-20]],mc:[[0,20],[12,44]],atc:[[4,47],[8,36],[12,40]]},
  {demandUpper:[[0,90],[6,72]],demandLower:[[6,72],[12,36]],mrUpper:[[0,90],[6,54]],mrLower:[[6,36],[10,-12]],mc:[[0,24],[10,54]],atc:[[2,50],[4,36],[9,48]]},
@@ -31,7 +31,7 @@ test('continuous demand joins at the actual kink, with a steeper lower arm',()=>
  c.demandLower=[[8,76],[12,72]];assert.match(validateGraph(c),/steeper/);
 });
 test('MR must match its own demand intercept and twice its slope',()=>{
- const c=clone(sketches[0]);c.mrUpper=[[0,80],[8,32]];assert.match(validateGraph(c),/intercept/);
+ const c=clone(sketches[0]);c.mrUpper=[[0,80],[8,32]];assert.match(validateGraph(c),/closer/);
  c.mrUpper=[[0,100],[8,76]];assert.match(validateGraph(c),/too flat/);
  c.mrUpper=[[0,100],[8,20]];assert.match(validateGraph(c),/too steep/);
  for(const curves of sketches){const d=fitLine(curves.demandUpper),mr=fitLine(curves.mrUpper);assert.ok(Math.abs(-mr.intercept/mr.slope-(-d.intercept/d.slope)/2)<1e-8);}
@@ -148,12 +148,32 @@ test('all eight cases persist independently, including normal profit in pure com
  assert.equal(validateGraph(normal,true,'pure-competition'),null);assert.equal(g.outcome,'normal');
 });
 
-test('MR must share the intercept and land exactly halfway rather than merely look steeper',()=>{
+test('approximate MR sketches pass, while clearly wrong relationships still fail',()=>{
+ for(const points of [[[0,100],[10,-8]],[[0,100],[8,-5.6]],[[0,104],[10,-16]],[[0,101.4],[10,-22.6]],[[2,80],[9,3]]]){
+  const c=clone(monopolies[0]);c.mr=points;
+  assert.equal(validateGraph(c,false,'monopoly'),null);
+  const aligned=alignGraph(c,'monopoly');
+  assert.equal(fitLine(aligned.mr).intercept,fitLine(c.demand).intercept);
+  assert.ok(Math.abs(fitLine(aligned.mr).slope-2*fitLine(c.demand).slope)<1e-9);
+ }
  const c=clone(monopolies[0]);
- c.mr=[[0,100],[10,-8]];assert.match(validateGraph(c,false,'monopoly'),/too flat/);
- c.mr=[[0,100],[8,-5.6]];assert.match(validateGraph(c,false,'monopoly'),/too steep/);
- c.mr=[[0,104],[10,-16]];assert.match(validateGraph(c,false,'monopoly'),/price-axis intercept/);
- c.mr=[[0,101.4],[10,-22.6]];assert.match(validateGraph(c,false,'monopoly'),/halfway/);
+ c.mr=[[0,100],[10,40]];assert.match(validateGraph(c,false,'monopoly'),/too flat/);
+ c.mr=[[0,100],[10,-60]];assert.match(validateGraph(c,false,'monopoly'),/too steep/);
+ c.mr=[[0,70],[10,-50]];assert.match(validateGraph(c,false,'monopoly'),/closer/);
+ const oligopoly=clone(sketches[1]);oligopoly.mrLower=[[6,40],[10,-8]];
+ assert.equal(validateGraph(oligopoly),null);
+ oligopoly.mrLower=[[6,30],[10,-10]];
+ assert.equal(validateGraph(oligopoly),null);
+ const pure=clone(competitive);pure.mr=[[2,63],[12,61]];
+ assert.equal(validateGraph(pure,false,'pure-competition'),null);
+});
+test('each accepted curve has a short explanation tied to its company',()=>{
+ for(const company of companies)for(const key of curveKeysFor(company.structure)){
+  const text=curveConfirmation(company,key);
+  assert.match(text,/looks right/);
+  assert.ok(text.includes(company.name),text);
+  assert.ok(!text.includes('undefined'));
+ }
 });
 test('close correct sketches are aligned to exact MR geometry without changing demand',()=>{
  const c=clone(monopolies[0]);c.mr=[[0,100.8],[10,-19.2]];
@@ -181,7 +201,7 @@ test('unlabeled current-version graphs cannot complete, and partial labels persi
  s.axes.vertical='dollars';restored=parseProgress(JSON.stringify({version:4,current:'usps',cases:{usps:s}})).cases.usps;
  assert.deepEqual(restored.axes,{vertical:'dollars',horizontal:null});assert.equal(restored.stage,1);
 });
-test('legacy work retains completion while MR is aligned to the tighter rule',()=>{
+test('legacy work retains completion and current approximate MR is tidied safely',()=>{
  const curves=clone(monopolies[0]);curves.mr=[[0,100],[10,-8]];const g=graphGeometry(curves,'monopoly');
  const s={...blankCase(),stage:4,choice:'monopoly',curves,output:g.output,price:g.pricePoint,shade:[[0,g.cost],g.pricePoint],solved:true};
  const migrated=parseProgress(JSON.stringify({version:3,current:'usps',cases:{usps:s}})).cases.usps;
@@ -189,5 +209,5 @@ test('legacy work retains completion while MR is aligned to the tighter rule',()
  assert.equal(fitLine(migrated.curves.mr).slope,2*fitLine(migrated.curves.demand).slope);
  assert.deepEqual(migrated.output,graphGeometry(migrated.curves,'monopoly').output);
  const current=parseProgress(JSON.stringify({version:4,current:'usps',cases:{usps:{...s,axes:correctAxes}}})).cases.usps;
- assert.equal(current.solved,false);assert.equal(current.curves.mr,undefined);
+ assert.equal(current.solved,false);assert.equal(fitLine(current.curves.mr).slope,2*fitLine(current.curves.demand).slope);
 });

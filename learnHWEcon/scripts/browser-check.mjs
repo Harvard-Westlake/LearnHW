@@ -45,6 +45,8 @@ try{
    assert.equal(await page.locator('.intro-facts > div').count(),3);
    assert.equal(await page.locator('.walking-customer').count(),6);
    assert.equal(await page.locator('#lesson-graph').count(),1);
+   assert.ok(await page.locator('.intro-graph-section').evaluate(el=>Boolean(el.querySelector('.example-graph-layout').compareDocumentPosition(el.querySelector('.graph-introduction'))&Node.DOCUMENT_POSITION_FOLLOWING)));
+   assert.ok((await page.locator('.graph-introduction').innerText()).split(/\s+/).length<130);
    for(const text of await page.locator('#lesson-graph text').allTextContents())assert.doesNotMatch(text,/\d/);
    const initial=await page.locator('#demo-price').innerText();
    await page.getByRole('button',{name:'Increase price',exact:true}).click();
@@ -101,6 +103,11 @@ try{
     await page.locator(`[data-choice="${choice.id}"]`).click();assert.match(await page.locator('#feedback').innerText(),/correct market structure/);
    }
    await page.locator(`[data-choice="${c.structure}"]`).click();
+   assert.equal(await page.locator('#reference-graph').isVisible(),false);
+   await page.locator('.practice-reference summary').click();
+   assert.equal(await page.locator('#reference-graph').isVisible(),true);
+   await page.locator('.practice-reference summary').click();
+   assert.equal(await page.locator('#reference-graph').isVisible(),false);
    assert.equal(await page.locator('[data-tool]').count(),0);
    assert.ok(await page.getByText('Label your axes',{exact:true}).isVisible());
    if(index===0){
@@ -131,6 +138,19 @@ try{
    }
    for(const key of keys){
     await choose(key);
+    if(key.startsWith('mr')){
+     assert.equal(await page.locator('[data-snap-guide="mr"]').count(),1);
+     if(!mobile){
+      await page.locator('#graph').scrollIntoViewIfNeeded();
+      const near=await page.locator('[data-snap-guide="mr"]').evaluate(path=>{
+       const point=path.getPointAtLength(path.getTotalLength()*.15).matrixTransform(path.getScreenCTM());return{x:point.x,y:point.y+4};
+      });
+      await page.mouse.move(near.x,near.y);
+      assert.equal(await page.locator('#snap-indicator').getAttribute('visibility'),'visible');
+      await page.locator('.graph-heading').hover();
+      assert.equal(await page.locator('#snap-indicator').getAttribute('visibility'),'hidden');
+     }
+    }
     if(key==='demand'&&c.structure==='pure-competition'){
      await tap(0,70);await tap(12,20);assert.match(await page.locator('#feedback').innerText(),/horizontal/);
     }
@@ -142,6 +162,9 @@ try{
      assert.match(await page.locator('#feedback').innerText(),/too flat/);
     }
     for(const point of curves[key])await tap(...point);
+    assert.ok((await page.locator('#feedback').innerText()).includes(c.name));
+    assert.match(await page.locator('#feedback').innerText(),/looks right/);
+    assert.equal(await page.locator('#reference-graph').isVisible(),false);
     assert.ok((await saved()).cases[c.id].curves[key],`${c.name}: ${key} must validate`);
     if(key==='mrLower'){
      const lower=(await saved()).cases[c.id].curves.mrLower;assert.ok(lower.some(point=>point[1]<-80),'Lower MR must be drawable well below the quantity axis');
